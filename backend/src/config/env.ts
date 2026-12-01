@@ -49,6 +49,9 @@ const schema = z.object({
   WEATHER_API_URL: z.string().default('https://api.open-meteo.com/v1/forecast'),
   WEATHER_ENABLED: bool.default('false'),
 
+  /** JSON file written by `npm run risk:train`; defaults are used when unset */
+  RISK_WEIGHTS_FILE: z.string().optional(),
+
   // --- Behaviour ---
   MAX_RIDERS_PER_BUDDY: z.coerce.number().default(1),
   SMS_FALLBACK_DELAY_MS: z.coerce.number().default(10 * 60 * 1000),

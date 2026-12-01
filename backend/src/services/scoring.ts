@@ -84,10 +84,12 @@ export interface RiskResult {
 }
 
 /**
- * Logistic baseline. These are the frozen weights for the current cycle; the
- * retraining script (scripts/train-risk.ts) fits them on historical INEC data.
+ * Logistic baseline. These defaults are hand-set placeholders. Each election
+ * cycle `npm run risk:train` fits the logistic weights on historical INEC data
+ * and writes a JSON file, which is loaded via RISK_WEIGHTS_FILE (frozen between
+ * elections, Build Doc §7.1).
  */
-export const RISK_WEIGHTS = {
+export const DEFAULT_RISK_WEIGHTS = {
   intercept: -3.5,
   late_opening: 3.0, // High
   bvas_failures: 2.5, // High (per failure, saturates at 3)
@@ -97,9 +99,33 @@ export const RISK_WEIGHTS = {
   // additive post-inference modifiers, in points
   flood_forecast: 12, // Medium
   insecurity: 15, // Medium
-} as const;
+};
 
-const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
+export type RiskWeights = typeof DEFAULT_RISK_WEIGHTS;
+export const LOGISTIC_KEYS = ['late_opening', 'bvas_failures', 'flooded_prior', 'distance', 'low_pvc'] as const;
+export type LogisticKey = (typeof LOGISTIC_KEYS)[number];
+
+let activeWeights: RiskWeights = { ...DEFAULT_RISK_WEIGHTS };
+export const getRiskWeights = (): RiskWeights => activeWeights;
+export function setRiskWeights(w: Partial<RiskWeights>) {
+  for (const [k, v] of Object.entries(w)) {
+    if (!(k in DEFAULT_RISK_WEIGHTS) || typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Invalid risk weight ${k}`);
+  }
+  activeWeights = { ...DEFAULT_RISK_WEIGHTS, ...w };
+}
+
+export const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
+
+/** Feature transform shared by scoring and training, so they can never drift apart. */
+export function riskFeatures(i: Pick<RiskInput, 'histLateOpeningRate' | 'bvasFailuresPrior' | 'floodedPrior' | 'distanceToCollationKm' | 'wardPvcCoveragePct'>): Record<LogisticKey, number> {
+  return {
+    late_opening: clamp(i.histLateOpeningRate, 0, 1),
+    bvas_failures: Math.min(3, Math.max(0, i.bvasFailuresPrior)) / 3,
+    flooded_prior: i.floodedPrior ? 1 : 0,
+    distance: Math.min(1, Math.max(0, (i.distanceToCollationKm ?? 0) / 30)),
+    low_pvc: clamp(100 - i.wardPvcCoveragePct) / 100,
+  };
+}
 
 function reasonFor(key: RiskFactorKey, i: RiskInput): string {
   switch (key) {
@@ -120,16 +146,9 @@ function reasonFor(key: RiskFactorKey, i: RiskInput): string {
   }
 }
 
-export function scoreRisk(i: RiskInput): RiskResult {
-  const w = RISK_WEIGHTS;
-  const x: Record<'late_opening' | 'bvas_failures' | 'flooded_prior' | 'distance' | 'low_pvc', number> = {
-    late_opening: clamp(i.histLateOpeningRate, 0, 1),
-    bvas_failures: Math.min(3, Math.max(0, i.bvasFailuresPrior)) / 3,
-    flooded_prior: i.floodedPrior ? 1 : 0,
-    distance: Math.min(1, Math.max(0, (i.distanceToCollationKm ?? 0) / 30)),
-    low_pvc: clamp(100 - i.wardPvcCoveragePct) / 100,
-  };
-  const terms = (Object.keys(x) as (keyof typeof x)[]).map((k) => ({ key: k, v: w[k] * x[k] }));
+export function scoreRisk(i: RiskInput, w: RiskWeights = activeWeights): RiskResult {
+  const x = riskFeatures(i);
+  const terms = LOGISTIC_KEYS.map((k) => ({ key: k, v: w[k] * x[k] }));
   const z = w.intercept + terms.reduce((s, t) => s + t.v, 0);
   const floor = sigmoid(w.intercept) * 100;
   const base = sigmoid(z) * 100;

@@ -1,7 +1,8 @@
 import { execSync } from 'node:child_process';
+import { Redis } from 'ioredis';
 
 /** Apply migrations + re-seed (the seed truncates its tables) in the TEST database before the suite. */
-export default function setup() {
+export default async function setup() {
   const env = {
     ...process.env,
     DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/wakago_test',
@@ -12,5 +13,7 @@ export default function setup() {
   };
   execSync('npx prisma migrate deploy', { env, stdio: 'ignore' });
   execSync('npx tsx prisma/seed.ts', { env, stdio: 'ignore' });
-  execSync('redis-cli -n 15 flushdb', { stdio: 'ignore' });
+  const redis = new Redis(process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15');
+  await redis.flushdb();
+  redis.disconnect();
 }

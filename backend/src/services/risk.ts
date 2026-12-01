@@ -1,7 +1,9 @@
 /**
  * Failure Forecast (Build Doc §4 Feature 2.1, §7.1) and Buddy Alerts (2.2).
  */
+import { readFileSync } from 'node:fs';
 import type { Election } from '@prisma/client';
+import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
@@ -9,8 +11,15 @@ import { formatLocalTime } from '../lib/time.js';
 import { floodRiskFor } from '../providers/weather.js';
 import { enqueueNudge } from '../queues/index.js';
 import { pollOpenAt } from './elections.js';
-import { arrivalLeadMinutes, explainRisk, riskBand, scoreRisk, type RiskResult } from './scoring.js';
+import { arrivalLeadMinutes, explainRisk, getRiskWeights, riskBand, scoreRisk, setRiskWeights, type RiskResult } from './scoring.js';
 import { recomputeWardRisk } from './wards.js';
+
+/** Load the cycle's frozen weights once at startup (fails loudly on a bad file). */
+if (env.RISK_WEIGHTS_FILE) {
+  const file = JSON.parse(readFileSync(env.RISK_WEIGHTS_FILE, 'utf8')) as { weights?: Record<string, number> };
+  setRiskWeights(file.weights ?? (file as Record<string, number>));
+  logger.info({ weights: getRiskWeights() }, 'loaded risk weights');
+}
 
 export interface StoredRisk extends RiskResult {
   explanation: string;

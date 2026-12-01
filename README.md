@@ -23,6 +23,16 @@ npm run dev:worker            # queues and schedulers (second terminal)
 npm test                      # unit + end-to-end tests (needs a `wakago_test` database)
 ```
 
+Data tools:
+```bash
+npm run import:boundaries -- --file wards.geojson --code-prop ward_code   # Gap Map ward polygons
+npm run risk:train -- --csv history.csv --out risk-weights.json         # fit the risk model for a new cycle
+npm run risk:train -- --synthetic 2000                                  # dry run on synthetic data
+```
+The training CSV has one row per polling unit per past election, with the columns `hist_late_opening_rate, bvas_failures_prior, flooded_prior, distance_km, ward_pvc_coverage_pct, opened_late`. The script reports holdout AUC against the current weights. To use the new weights, set `RISK_WEIGHTS_FILE` and restart the API and worker. The weights stay frozen until the next cycle.
+
+CI (`.github/workflows/backend.yml`) runs the type-check, tests and build against Postgres and Redis on every push to `main` and on pull requests.
+
 With Docker: `docker compose up --build`, then `docker compose run --rm seed` for demo data.
 
 When no WhatsApp, Africa's Talking or Gemini keys are set, messages are **logged instead of sent** and nudges use the reviewed templates, so the whole system runs locally with no accounts. With `DEV_MODE=true`, OTP codes come back in the API response. Turn this off in production.
@@ -43,7 +53,7 @@ curl localhost:4000/v1/units/04-19-01-001/status
 | §3.1 Gap Map | `services/wards.ts`, `services/scoring.ts` (readiness), `routes/public.ts` `/gapmap/*` |
 | §3.2 / §6 Carry Buddy, checklist, matching | `services/buddy.ts`, `routes/buddies.ts` |
 | §3.3 Accessibility, volunteer assist | `services/buddy.ts#requestAssist`, `/media`, `/admin/volunteers` |
-| §4.1 / §7.1 Failure Forecast | `services/scoring.ts#scoreRisk` (logistic baseline, additive weather/insecurity, top-two factors), `services/risk.ts`, `providers/weather.ts` |
+| §4.1 / §7.1 Failure Forecast | `services/scoring.ts#scoreRisk` (logistic baseline, additive weather/insecurity, top-two factors), `services/risk.ts`, `providers/weather.ts`, retraining in `services/riskTraining.ts` + `cli/train-risk.ts` |
 | §4.2 Buddy Alerts (T-48h and morning) | `services/risk.ts#sendRiskBriefings`, `worker.ts` schedules |
 | §5.1 Tracker | `services/tracker.ts`, `routes/tracker.ts` |
 | §5.2 Nudges through the Buddy | `services/tracker.ts#fanOutStatusChange`, `services/escalation.ts#runStalledCheck` |
@@ -67,7 +77,7 @@ curl localhost:4000/v1/units/04-19-01-001/status
 
 - Hausa, Yoruba and Igbo templates in `services/templates.ts` are **drafts** and need native-speaker review (§7.3).
 - Seed ward and PU codes are **synthetic**. Load INEC open data through `/v1/admin/import/*`.
-- The risk weights are hand-set placeholders until they are fitted to historical INEC data (§7.1).
+- The risk weights are hand-set placeholders until `npm run risk:train` is run on historical INEC data (§7.1).
 - WhatsApp templates must be pre-approved in Meta Business Manager for messages outside the 24 h window (`providers/whatsapp.ts#sendWhatsAppTemplate`).
 - Observer email alerts are logged, not sent yet (no email provider wired).
 - Audio guide generation (TTS) is out of scope for the API. Assets are registered by URL via `/v1/admin/media`.

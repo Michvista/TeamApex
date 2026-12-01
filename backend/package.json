@@ -17,7 +17,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "risk:train": "tsx src/cli/train-risk.ts",
+    "import:boundaries": "tsx src/cli/import-geojson.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
