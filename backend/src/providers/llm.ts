@@ -1,0 +1,83 @@
+import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
+
+export interface LlmResult {
+  text: string;
+  provider: 'gemini' | 'groq';
+}
+
+const TIMEOUT_MS = 8000;
+
+async function withTimeout<T>(p: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await p(ctrl.signal);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function gemini(system: string, user: string): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL}:generateContent`;
+  return withTimeout(async (signal) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY! },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 160 },
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+    if (!text) throw new Error('Gemini returned no text');
+    return text;
+  });
+}
+
+async function groq(system: string, user: string): Promise<string> {
+  return withTimeout(async (signal) => {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: JSON.stringify({
+        model: env.GROQ_MODEL,
+        temperature: 0.4,
+        max_tokens: 160,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
+    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const text = json.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error('Groq returned no text');
+    return text;
+  });
+}
+
+/** Gemini first, Groq as fallback. Returns null when neither is configured or both fail. */
+export async function generate(system: string, user: string): Promise<LlmResult | null> {
+  if (env.GEMINI_API_KEY) {
+    try {
+      return { text: await gemini(system, user), provider: 'gemini' };
+    } catch (e) {
+      logger.warn({ err: (e as Error).message }, 'Gemini failed, trying Groq');
+    }
+  }
+  if (env.GROQ_API_KEY) {
+    try {
+      return { text: await groq(system, user), provider: 'groq' };
+    } catch (e) {
+      logger.warn({ err: (e as Error).message }, 'Groq failed, using template');
+    }
+  }
+  return null;
+}

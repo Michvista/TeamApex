@@ -1,0 +1,67 @@
+# Local stack: Postgres + Redis + API + worker.
+#   docker compose up --build
+#   docker compose run --rm api npx prisma migrate deploy   (first run, done automatically by `migrate`)
+#   docker compose run --rm seed                            (demo data)
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: wakago
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: ./backend
+    command: ["npx", "prisma", "migrate", "deploy"]
+    env_file: ./backend/.env
+    environment: &dockerenv
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/wakago
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment: *dockerenv
+    ports: ["4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    build: ./backend
+    command: ["node", "dist/worker.js"]
+    env_file: ./backend/.env
+    environment: *dockerenv
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # demo data (Build Doc §14 story). Uses dev deps, so it runs from source.
+  seed:
+    image: node:22-alpine
+    working_dir: /app
+    volumes: ["./backend:/app"]
+    command: ["sh", "-c", "apk add --no-cache openssl >/dev/null && npm ci && npx prisma generate && npx tsx prisma/seed.ts"]
+    env_file: ./backend/.env
+    environment: *dockerenv
+    profiles: ["seed"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

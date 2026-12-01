@@ -1,0 +1,31 @@
+import type { Election } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+import { notFound } from '../lib/errors.js';
+import { atLocalTime } from '../lib/time.js';
+
+export async function activeElection(): Promise<Election | null> {
+  return prisma.election.findFirst({ where: { isActive: true }, orderBy: { date: 'desc' } });
+}
+
+export async function requireActiveElection(): Promise<Election> {
+  const e = await activeElection();
+  if (!e) throw notFound('No active election configured');
+  return e;
+}
+
+export function pollOpenAt(e: Election): Date {
+  return atLocalTime(e.date, e.pollOpenTime);
+}
+
+/** Escalation threshold for a unit's state, honouring per-zone overrides. */
+export function escalationThresholdAt(e: Election, state?: string): Date {
+  const overrides = (e.escalationOverrides ?? {}) as Record<string, string>;
+  const hhmm = (state && overrides[state]) || e.escalationThreshold;
+  return atLocalTime(e.date, hhmm);
+}
+
+/** True while "now" is on the election's calendar day in Lagos. */
+export function isElectionDay(e: Election, now = new Date()): boolean {
+  const start = atLocalTime(e.date, '00:00');
+  return now >= start && now.getTime() < start.getTime() + 24 * 3600 * 1000;
+}

@@ -1,0 +1,72 @@
+import cors from 'cors';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { Prisma } from '@prisma/client';
+import { corsOrigins, env } from './config/env.js';
+import { attachPrincipal } from './lib/auth.js';
+import { HttpError } from './lib/errors.js';
+import { logger } from './lib/logger.js';
+import { prisma } from './lib/prisma.js';
+import { redis } from './lib/redis.js';
+import { adminRouter } from './routes/admin.js';
+import { authRouter } from './routes/auth.js';
+import { buddyRouter } from './routes/buddies.js';
+import { publicRouter } from './routes/public.js';
+import { trackerRouter } from './routes/tracker.js';
+import { webhookRouter } from './routes/webhooks.js';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(cors({ origin: corsOrigins, credentials: false }));
+  app.use(
+    express.json({
+      limit: '2mb',
+      // keep the raw body for WhatsApp signature verification
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
+  app.use(express.urlencoded({ extended: false })); // Africa's Talking posts form-encoded
+  if (env.NODE_ENV !== 'test') app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' } }));
+  app.use(attachPrincipal);
+
+  app.get('/health', async (_req, res) => {
+    const [db, cache] = await Promise.allSettled([prisma.$queryRaw`SELECT 1`, redis.ping()]);
+    const ok = db.status === 'fulfilled' && cache.status === 'fulfilled';
+    res.status(ok ? 200 : 503).json({ ok, db: db.status === 'fulfilled', redis: cache.status === 'fulfilled' });
+  });
+
+  const v1 = express.Router();
+  v1.use('/auth', authRouter);
+  v1.use('/buddies', buddyRouter);
+  v1.use('/tracker', trackerRouter);
+  v1.use('/admin', adminRouter);
+  v1.use('/', publicRouter);
+  app.use('/v1', v1);
+  app.use('/webhooks', webhookRouter);
+
+  app.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } }));
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof HttpError) {
+      return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
+    }
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2025') return res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
+      if (err.code === 'P2002') return res.status(409).json({ error: { code: 'conflict', message: 'Already exists' } });
+    }
+    if (err instanceof SyntaxError && 'body' in (err as object)) {
+      return res.status(400).json({ error: { code: 'bad_request', message: 'Malformed JSON' } });
+    }
+    logger.error({ err }, 'unhandled error');
+    res.status(500).json({ error: { code: 'internal', message: 'Something went wrong' } });
+  });
+
+  return app;
+}
