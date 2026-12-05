@@ -7,6 +7,7 @@
  *   escalation  check | stalled                 (every minute on election day)
  *   buddy       match | reminders               (Rider matching, checklist reminders)
  *   reports     compute | retention             (Ward Report Card, 90-day purge)
+ *   inbound     whatsapp                        (inbound WhatsApp messages, processed after the 200 ack)
  */
 import { Queue, type JobsOptions } from 'bullmq';
 import type { NudgeTrigger } from '@prisma/client';
@@ -14,7 +15,7 @@ import { bullConnection } from '../lib/redis.js';
 import type { NudgeFacts } from '../services/nudgeEngine.js';
 import type { TemplateKey } from '../services/templates.js';
 
-export const QUEUE_NAMES = ['nudges', 'tracker', 'risk', 'escalation', 'buddy', 'reports'] as const;
+export const QUEUE_NAMES = ['nudges', 'tracker', 'risk', 'escalation', 'buddy', 'reports', 'inbound'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const defaults: JobsOptions = {
@@ -59,3 +60,11 @@ export const enqueueStatusChanged = (unitId: string, status: string, timestamp: 
   queue('tracker').add('status-changed', { unitId, status, timestamp });
 
 export const enqueueMatch = (riderId: string) => queue('buddy').add('match', { riderId }, { jobId: `match-${riderId}-${Date.now()}` });
+
+/** "Problem dey" tap: observers review it (one alert per unit per hour). */
+export const enqueueProblem = (unitId: string, electionId: string, at: string) =>
+  queue('escalation').add('problem', { unitId, electionId, at });
+
+export const enqueueInbound = (message: unknown) => queue('inbound').add('whatsapp', message, { attempts: 5 });
+
+export const enqueueAssistNotice = (assistId: string) => queue('buddy').add('assist-notice', { assistId }, { jobId: `assist-${assistId}` });

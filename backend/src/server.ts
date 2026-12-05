@@ -1,4 +1,7 @@
 import { env } from './config/env.js';
+import { initSentry } from './lib/sentry.js';
+
+initSentry('api');
 import { createApp } from './app.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';

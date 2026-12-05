@@ -29,3 +29,18 @@ export function isElectionDay(e: Election, now = new Date()): boolean {
   const start = atLocalTime(e.date, '00:00');
   return now >= start && now.getTime() < start.getTime() + 24 * 3600 * 1000;
 }
+
+/**
+ * Make an election the active one. Live unit state is per election, so nothing
+ * carries over from a rehearsal or a previous election. Ward baselines for the
+ * Last Mile Fund are captured here, at the start of the campaign.
+ */
+export async function activateElection(id: string) {
+  const election = await prisma.$transaction(async (tx) => {
+    await tx.election.updateMany({ where: { isActive: true, NOT: { id } }, data: { isActive: false } });
+    return tx.election.update({ where: { id }, data: { isActive: true, activatedAt: new Date() } });
+  });
+  const { snapshotBaselines } = await import('./reportCard.js');
+  await snapshotBaselines(election);
+  return election;
+}

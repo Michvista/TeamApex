@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { fetchWithTimeout } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 
 export interface SendResult {
@@ -20,7 +21,7 @@ export async function sendSms(to: string, message: string): Promise<SendResult> 
   const form = new URLSearchParams({ username: env.AT_USERNAME, to, message });
   if (env.AT_SENDER_ID) form.set('from', env.AT_SENDER_ID);
   try {
-    const res = await fetch(`${AT_BASE()}/version1/messaging`, {
+    const res = await fetchWithTimeout(`${AT_BASE()}/version1/messaging`, {
       method: 'POST',
       headers: { apiKey: env.AT_API_KEY, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form,
@@ -43,4 +44,14 @@ export function smsLimitFor(text: string): number {
   // eslint-disable-next-line no-control-regex
   const gsm = /^[\x0A\x0D\x20-\x7E£¥èéùìòÇØøÅå_ÆæßÉ¡ÄÖÑÜ§¿äöñüà]*$/;
   return gsm.test(text) ? 160 : 70;
+}
+
+/** Cut text to one SMS, respecting the 70-char UCS-2 limit when diacritics are present. */
+export function fitSms(text: string): string {
+  if (text.length <= smsLimitFor(text)) return text;
+  // ellipsis is not GSM-7, so use "..." to keep a GSM message GSM
+  const gsm = smsLimitFor(text) === 160;
+  const limit = gsm ? 160 : 70;
+  const cut = text.slice(0, limit - (gsm ? 3 : 1)).replace(/\s+\S*$/, '');
+  return `${cut}${gsm ? '...' : '…'}`;
 }

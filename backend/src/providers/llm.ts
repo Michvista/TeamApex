@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { recordLlm } from '../lib/llmHealth.js';
 import { logger } from '../lib/logger.js';
 
 export interface LlmResult {
@@ -67,15 +68,21 @@ async function groq(system: string, user: string): Promise<string> {
 export async function generate(system: string, user: string): Promise<LlmResult | null> {
   if (env.GEMINI_API_KEY) {
     try {
-      return { text: await gemini(system, user), provider: 'gemini' };
+      const text = await gemini(system, user);
+      await recordLlm('gemini_ok');
+      return { text, provider: 'gemini' };
     } catch (e) {
-      logger.warn({ err: (e as Error).message }, 'Gemini failed, trying Groq');
+      await recordLlm('gemini_fail');
+      logger.warn({ err: (e as Error).message, model: env.GEMINI_MODEL }, 'Gemini failed, trying Groq');
     }
   }
   if (env.GROQ_API_KEY) {
     try {
-      return { text: await groq(system, user), provider: 'groq' };
+      const text = await groq(system, user);
+      await recordLlm('groq_ok');
+      return { text, provider: 'groq' };
     } catch (e) {
+      await recordLlm('groq_fail');
       logger.warn({ err: (e as Error).message }, 'Groq failed, using template');
     }
   }

@@ -2,17 +2,18 @@
  * Demo / pilot seed: one state, 2 LGAs, 10 wards, 50 polling units (the
  * Build Doc §13 pilot shape) plus the §14 demo cast:
  *   Emeka (Buddy, 08031234567) -> Mama Chioma (Rider, no PVC)
- *   Corporal Bello (corps reporter, 08051234567, USSD PIN 1234) at PU 04-19-01-001
+ *   Corporal Bello (verified corps reporter, 08051234567, USSD PIN 123456) at PU 04-19-01-001
  *   Admin dashboard user 08000000001
  *
  * NOTE: ward / PU codes, coordinates and figures are SYNTHETIC demo data in
  * INEC's code format. Replace with INEC open data via POST /v1/admin/import/*.
  */
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/lib/prisma.js';
 import { encryptPhone, hashPhone, hashPin } from '../src/lib/crypto.js';
+import { snapshotBaselines } from '../src/services/reportCard.js';
 import { pvcCoverage, readinessScore } from '../src/services/scoring.js';
 
-const prisma = new PrismaClient();
+
 
 let seed = 42;
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -34,7 +35,7 @@ async function main() {
   await prisma.$transaction([
     prisma.fundDisbursement.deleteMany(), prisma.fundContribution.deleteMany(), prisma.sponsor.deleteMany(),
     prisma.wardReportCard.deleteMany(), prisma.wardResult.deleteMany(), prisma.escalationLog.deleteMany(),
-    prisma.unitStatus.deleteMany(), prisma.nudge.deleteMany(), prisma.assistRequest.deleteMany(),
+    prisma.unitStatus.deleteMany(), prisma.unitElectionState.deleteMany(), prisma.nudge.deleteMany(), prisma.assistRequest.deleteMany(),
     prisma.checklistItem.deleteMany(), prisma.rider.deleteMany(), prisma.buddy.deleteMany(),
     prisma.fieldReporter.deleteMany(), prisma.volunteer.deleteMany(), prisma.observerContact.deleteMany(),
     prisma.pollingUnit.deleteMany(), prisma.ward.deleteMany(), prisma.election.deleteMany(),
@@ -49,6 +50,7 @@ async function main() {
       escalationThreshold: '10:00',
       pvcCollectionDeadline: new Date(new Date(ELECTION_DATE).getTime() - 14 * 86400000),
       isActive: true,
+      activatedAt: new Date(),
     },
   });
 
@@ -88,6 +90,7 @@ async function main() {
         await prisma.pollingUnit.create({
           data: {
             inecPuCode: `${wardCode}-${String(u + 1).padStart(3, '0')}`,
+            puDigits: `${wardCode}-${String(u + 1).padStart(3, '0')}`.replace(/\D/g, ''),
             wardId: ward.id,
             name: isStoryUnit ? 'Central School Ukpor I' : `${pick(['Community Primary School', 'Village Square', 'Town Hall', 'Health Centre', 'Market Square'])} ${lga.wards[w]} ${u + 1}`,
             address: `${lga.wards[w]}, ${lga.name} LGA, Anambra`,
@@ -132,7 +135,7 @@ async function main() {
     data: { phoneHash: hashPhone('08031234567'), phoneEnc: encryptPhone('08031234567'), name: 'Emeka', wardId: storyWard.id, unitId: storyUnit.id, languagePref: 'pcm', literacyLevel: 'standard', pvcConfirmed: true, consentAt: new Date() },
   });
   const chioma = await prisma.rider.create({
-    data: { buddyId: emeka.id, wardId: storyWard.id, unitId: storyUnit.id, name: 'Mama Chioma', pvcStatus: 'uncollected', assistNeeded: false },
+    data: { buddyId: emeka.id, wardId: storyWard.id, unitId: storyUnit.id, name: 'Mama Chioma', pvcStatus: 'uncollected', assistNeeded: false, releaseCode: 'CHIOMA' },
   });
   const items = [
     { key: 'pvc_status', label: "Confirm the Rider's PVC status (collected or not)" },
@@ -142,7 +145,7 @@ async function main() {
   await prisma.checklistItem.createMany({ data: items.map((i) => ({ ...i, riderId: chioma.id, dueAt: election.pvcCollectionDeadline })) });
 
   await prisma.fieldReporter.create({
-    data: { phoneHash: hashPhone('08051234567'), phoneEnc: encryptPhone('08051234567'), name: 'Corporal Bello', role: 'corps', unitId: storyUnit.id, verified: true, pinHash: hashPin('1234') },
+    data: { phoneHash: hashPhone('08051234567'), phoneEnc: encryptPhone('08051234567'), name: 'Corporal Bello', role: 'corps', unitId: storyUnit.id, verified: true, pinHash: hashPin('123456') },
   });
 
   await prisma.staffUser.create({ data: { phoneHash: hashPhone('08000000001'), name: 'Demo Admin', organisation: 'Waka Go', role: 'admin' } });
@@ -165,6 +168,9 @@ async function main() {
 
   const sponsor = await prisma.sponsor.create({ data: { name: 'Demo Foundation' } });
   await prisma.fundContribution.create({ data: { sponsorId: sponsor.id, amountNgn: 5_000_000, note: 'Last Mile Fund seed pledge' } });
+
+  // campaign-start baselines for the Last Mile Fund (what activating an election does)
+  await snapshotBaselines(election);
 
   console.log(`Seeded ${unitCounter} polling units in ${LGAS.length * 5} wards. Active election ${election.date.toISOString().slice(0, 10)}.`);
 }

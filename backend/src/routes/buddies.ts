@@ -9,6 +9,10 @@ import { addRider, dissolveRider, ownedRider, registerBuddy, resolveWardAndUnit,
 import { activeElection } from '../services/elections.js';
 import { getUnitRisk, recommendedArrival } from '../services/risk.js';
 import { getUnitStatus } from '../services/tracker.js';
+import { ASSIST_CHECKLIST_ITEM, CHECKLIST_ITEMS } from '../services/templates.js';
+
+const CHECKLIST_ORDER: string[] = [...CHECKLIST_ITEMS, ASSIST_CHECKLIST_ITEM].map((i) => i.key);
+const checklistRank = (key: string) => (CHECKLIST_ORDER.indexOf(key) + 1 || 99);
 import { publicBuddy } from './auth.js';
 
 export const buddyRouter = Router();
@@ -111,8 +115,10 @@ const riderView = async (riderId: string) => {
     assistNeeded: r.assistNeeded,
     assistType: r.assistType,
     availability: r.availability,
+    /** give this to the Rider: they can end the pairing via USSD option 7 or a coordinator */
+    releaseCode: r.releaseCode,
     unit: r.unit ? { code: r.unit.inecPuCode, name: r.unit.name, relocated: r.unit.relocated, relocationNotice: r.unit.relocationNotice } : null,
-    checklist: r.checklist.map((c) => ({ id: c.id, key: c.key, label: c.label, status: c.status, dueAt: c.dueAt, completedAt: c.completedAt })),
+    checklist: [...r.checklist].sort((a, b) => checklistRank(a.key) - checklistRank(b.key) || a.createdAt.getTime() - b.createdAt.getTime()).map((c) => ({ id: c.id, key: c.key, label: c.label, status: c.status, dueAt: c.dueAt, completedAt: c.completedAt })),
     assist: r.assists[0] ? { status: r.assists[0].status, type: r.assists[0].type } : null,
   };
 };

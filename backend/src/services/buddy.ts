@@ -5,9 +5,12 @@
 import type { Availability, Buddy, PvcStatus, Prisma, Rider } from '@prisma/client';
 import { env } from '../config/env.js';
 import { conflict, forbidden, notFound, badRequest } from '../lib/errors.js';
-import { encryptPhone } from '../lib/crypto.js';
+import crypto from 'node:crypto';
+import { decrypt, encryptPhone } from '../lib/crypto.js';
+import { logger } from '../lib/logger.js';
+import { sendSms } from '../providers/sms.js';
 import { prisma } from '../lib/prisma.js';
-import { enqueueMatch, enqueueNudge } from '../queues/index.js';
+import { enqueueAssistNotice, enqueueMatch, enqueueNudge } from '../queues/index.js';
 import { ASSIST_CHECKLIST_ITEM, CHECKLIST_ITEMS } from './templates.js';
 import { activeElection } from './elections.js';
 import { recomputeWardReadiness } from './wards.js';
@@ -42,7 +45,7 @@ export async function registerBuddy(i: RegisterBuddyInput) {
   const existing = await prisma.buddy.findUnique({ where: { phoneHash: i.phoneHash } });
   if (existing) throw conflict('This phone is already registered as a Buddy');
   const { ward, unitId } = await resolveWardAndUnit(i.inecWardCode, i.inecPuCode);
-  return prisma.buddy.create({
+  const buddy = await prisma.buddy.create({
     data: {
       phoneHash: i.phoneHash,
       phoneEnc: encryptPhone(i.phone),
@@ -56,6 +59,24 @@ export async function registerBuddy(i: RegisterBuddyInput) {
       consentAt: new Date(),
     },
   });
+  // a new Buddy in the ward may be the match a waiting Rider needs
+  const waiting = await prisma.rider.findMany({ where: { wardId: ward.id, awaitingMatch: true, dissolvedAt: null }, select: { id: true } });
+  for (const r of waiting) await enqueueMatch(r.id);
+  return buddy;
+}
+
+/** Unambiguous characters only (no 0/O, 1/I/L) so it can be read out over the phone. */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function newReleaseCode(): string {
+  let c = '';
+  for (let i = 0; i < 6; i++) c += CODE_ALPHABET[crypto.randomInt(0, CODE_ALPHABET.length)];
+  return c;
+}
+
+/** Locks the Buddy row for the rest of the transaction, so Rider-cap checks are atomic. */
+async function lockBuddy(tx: Prisma.TransactionClient, buddyId: string) {
+  await tx.$queryRaw`SELECT id FROM "Buddy" WHERE id = ${buddyId} FOR UPDATE`;
+  return tx.rider.count({ where: { buddyId, dissolvedAt: null } });
 }
 
 export async function checklistFor(rider: Pick<Rider, 'id' | 'assistNeeded'>, tx: Prisma.TransactionClient = prisma) {
@@ -84,16 +105,18 @@ export interface AddRiderInput {
 
 export async function addRider(buddyId: string, i: AddRiderInput) {
   const buddy = await prisma.buddy.findUniqueOrThrow({ where: { id: buddyId }, include: { ward: true } });
-  const activeRiders = await prisma.rider.count({ where: { buddyId, dissolvedAt: null } });
-  if (activeRiders >= env.MAX_RIDERS_PER_BUDDY) throw conflict(`A Buddy can bring at most ${env.MAX_RIDERS_PER_BUDDY} Rider(s)`);
 
   // "The system confirms both are in the same ward": a Rider's unit must be in the Buddy's ward.
   const { unitId } = await resolveWardAndUnit(buddy.ward.inecWardCode, i.inecPuCode);
 
   const rider = await prisma.$transaction(async (tx) => {
+    if ((await lockBuddy(tx, buddyId)) >= env.MAX_RIDERS_PER_BUDDY) {
+      throw conflict(`A Buddy can bring at most ${env.MAX_RIDERS_PER_BUDDY} Rider(s)`);
+    }
     const r = await tx.rider.create({
       data: {
         buddyId,
+        releaseCode: newReleaseCode(),
         wardId: buddy.wardId,
         unitId,
         name: i.name ?? null,
@@ -207,7 +230,7 @@ export async function requestAssist(riderId: string, type: Rider['assistType'], 
       a._count.assists - b._count.assists,
   );
   const v = volunteers[0];
-  return prisma.assistRequest.create({
+  const req = await prisma.assistRequest.create({
     data: {
       riderId,
       type,
@@ -218,6 +241,26 @@ export async function requestAssist(riderId: string, type: Rider['assistType'], 
       matchedAt: v ? new Date() : null,
     },
   });
+  if (v) await enqueueAssistNotice(req.id);
+  return req;
+}
+
+/**
+ * Tell the matched volunteer. The Buddy asked for in-person help, so the
+ * volunteer gets the Buddy's name and number to arrange it, never the Rider's.
+ */
+export async function notifyAssist(assistId: string) {
+  const a = await prisma.assistRequest.findUnique({
+    where: { id: assistId },
+    include: { volunteer: true, rider: { include: { ward: true, unit: true, buddy: true } } },
+  });
+  if (!a?.volunteer || a.notifiedAt || a.status !== 'matched') return null;
+  const buddy = a.rider.buddy;
+  const contact = buddy ? `Contact the Buddy ${buddy.name} on ${decrypt(buddy.phoneEnc)}.` : 'The ward coordinator will share contact details.';
+  const text = `Waka Go: new ${a.type} assist request in ${a.rider.ward.name}${a.rider.unit ? `, PU ${a.rider.unit.inecPuCode}` : ''}. ${contact}`;
+  const res = await sendSms(decrypt(a.volunteer.phoneEnc), text);
+  if (!res.ok) throw new Error(`assist notice failed: ${res.error}`); // BullMQ retries
+  return prisma.assistRequest.update({ where: { id: a.id }, data: { notifiedAt: new Date() } });
 }
 
 /** Either party can dissolve the pair at any time. The Rider record is detached and its name wiped. */
@@ -225,7 +268,20 @@ export async function dissolveRider(buddyId: string, riderId: string) {
   await ownedRider(buddyId, riderId);
   return prisma.rider.update({
     where: { id: riderId },
-    data: { dissolvedAt: new Date(), buddyId: null, name: null, awaitingMatch: false },
+    data: { dissolvedAt: new Date(), buddyId: null, name: null, awaitingMatch: false, releaseCode: null },
+  });
+}
+
+/**
+ * Rider-side exit: anyone holding the Rider's release code (the Rider, or a
+ * coordinator acting for them) can end the pairing without the Buddy.
+ */
+export async function dissolveByReleaseCode(code: string) {
+  const rider = await prisma.rider.findUnique({ where: { releaseCode: code.trim().toUpperCase() } });
+  if (!rider || rider.dissolvedAt) return null;
+  return prisma.rider.update({
+    where: { id: rider.id },
+    data: { dissolvedAt: new Date(), buddyId: null, name: null, awaitingMatch: false, releaseCode: null },
   });
 }
 
@@ -268,6 +324,7 @@ export async function createUnmatchedRider(input: AddRiderInput & { inecWardCode
       assistType: input.assistNeeded ? input.assistType : 'none',
       availability: input.availability,
       awaitingMatch: true,
+      releaseCode: newReleaseCode(),
     },
   });
   await enqueueMatch(rider.id);
@@ -285,13 +342,25 @@ export async function matchRider(riderId: string) {
     rider,
     buddies.map((b) => ({ ...b, riderCount: b._count.riders })),
   );
-  const best = ranked[0];
-  if (!best) return null;
-  const matched = await prisma.$transaction(async (tx) => {
-    const r = await tx.rider.update({ where: { id: rider.id }, data: { buddyId: best.id, awaitingMatch: false } });
-    await checklistFor(r, tx);
-    return r;
-  });
+  // Try candidates in rank order; the cap is re-checked under a row lock.
+  let matched: Rider | null = null;
+  let buddyId: string | null = null;
+  for (const cand of ranked) {
+    matched = await prisma.$transaction(async (tx) => {
+      if ((await lockBuddy(tx, cand.id)) >= env.MAX_RIDERS_PER_BUDDY) return null;
+      const claimed = await tx.rider.updateMany({ where: { id: rider.id, awaitingMatch: true }, data: { buddyId: cand.id, awaitingMatch: false } });
+      if (claimed.count === 0) return null;
+      const r = await tx.rider.findUniqueOrThrow({ where: { id: rider.id } });
+      await checklistFor(r, tx);
+      return r;
+    });
+    if (matched) {
+      buddyId = cand.id;
+      break;
+    }
+  }
+  if (!matched || !buddyId) return null;
+  const best = { id: buddyId };
   const first = await prisma.checklistItem.findFirst({ where: { riderId: matched.id, status: 'pending' }, orderBy: { createdAt: 'asc' } });
   if (first) {
     await enqueueNudge({
@@ -305,6 +374,15 @@ export async function matchRider(riderId: string) {
   return { rider: matched, buddyId: best.id };
 }
 
+/** Periodic retry for Riders still waiting for a Buddy. */
+export async function rematchWaitingRiders() {
+  const waiting = await prisma.rider.findMany({ where: { awaitingMatch: true, dissolvedAt: null }, select: { id: true } });
+  let matched = 0;
+  for (const r of waiting) if (await matchRider(r.id)) matched++;
+  if (waiting.length) logger.info({ waiting: waiting.length, matched }, 'rematch run');
+  return { waiting: waiting.length, matched };
+}
+
 /** Daily reminder for pending checklist items as the PVC deadline approaches (T-14, T-7, T-3, T-1). */
 export async function sendChecklistReminders(now = new Date()) {
   const election = await activeElection();
@@ -314,18 +392,24 @@ export async function sendChecklistReminders(now = new Date()) {
   const items = await prisma.checklistItem.findMany({
     where: { status: 'pending', rider: { dissolvedAt: null, buddyId: { not: null } } },
     include: { rider: true },
+    orderBy: { createdAt: 'asc' },
   });
   const deadline = election.pvcCollectionDeadline.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' });
-  for (const it of items) {
+  // one message per Rider, listing every pending step (not one message per item)
+  const byRider = new Map<string, typeof items>();
+  for (const it of items) byRider.set(it.riderId, [...(byRider.get(it.riderId) ?? []), it]);
+  for (const [riderId, list] of byRider) {
+    const rider = list[0]!.rider;
     await enqueueNudge({
-      buddyId: it.rider.buddyId!,
+      buddyId: rider.buddyId!,
       trigger: 'reminder',
       templateKey: 'reminder',
-      facts: { riderName: it.rider.name, item: it.label, deadline },
-      buttons: checklistButtons(it.id),
-      dedupKey: `rem:${it.id}:${daysLeft}`,
+      facts: { riderName: rider.name, item: list.map((i) => i.label).join('; '), deadline },
+      // buttons act on the first pending step; the rest follow one by one after "Done"
+      buttons: checklistButtons(list[0]!.id),
+      dedupKey: `rem:${riderId}:${daysLeft}`,
       dedupTtlSeconds: 2 * 86400,
     });
   }
-  return items.length;
+  return byRider.size;
 }

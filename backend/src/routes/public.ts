@@ -50,6 +50,12 @@ function wardView(w: {
   };
 }
 
+/** Include clause for a unit's state in the active election (none if no active election). */
+async function activeStateInclude() {
+  const e = await activeElection();
+  return { states: { where: { electionId: e?.id ?? '__none__' } } };
+}
+
 // ---- Gap Map -------------------------------------------------------------------
 publicRouter.get('/gapmap/wards', async (req, res) => {
   const f = query(req, wardFilter);
@@ -89,7 +95,7 @@ publicRouter.get('/gapmap/summary', async (_req, res) => {
 publicRouter.get('/gapmap/wards/:code', async (req, res) => {
   const w = await prisma.ward.findUnique({
     where: { inecWardCode: String(req.params.code) },
-    include: { _count: { select: { units: true } }, units: { orderBy: { inecPuCode: 'asc' } } },
+    include: { _count: { select: { units: true } }, units: { orderBy: { inecPuCode: 'asc' }, include: await activeStateInclude() } },
   });
   if (!w) throw notFound('Ward not found');
   res.json({
@@ -110,11 +116,10 @@ function unitView(u: {
   relocationNotice: string | null;
   riskScore: number | null;
   riskFactors: unknown;
-  currentStatus: string;
-  statusUpdatedAt: Date | null;
-  votingStartedAt: Date | null;
+  states?: { currentStatus: string; statusUpdatedAt: Date | null; votingStartedAt: Date | null }[];
 }) {
   const rf = u.riskFactors as StoredRisk | null;
+  const st = u.states?.[0];
   return {
     code: u.inecPuCode,
     name: u.name,
@@ -124,9 +129,10 @@ function unitView(u: {
     relocated: u.relocated,
     relocationNotice: u.relocationNotice,
     risk: u.riskScore == null ? null : { score: u.riskScore, band: riskBand(u.riskScore), explanation: rf?.explanation, topReasons: rf?.top?.map((f) => f.reason) ?? [] },
-    status: u.currentStatus,
-    statusUpdatedAt: u.statusUpdatedAt,
-    votingStartedAt: u.votingStartedAt,
+    // live state belongs to the active election only
+    status: st?.currentStatus ?? 'unknown',
+    statusUpdatedAt: st?.statusUpdatedAt ?? null,
+    votingStartedAt: st?.votingStartedAt ?? null,
   };
 }
 
@@ -139,12 +145,13 @@ publicRouter.get('/units', async (req, res) => {
     },
     take: 200,
     orderBy: { inecPuCode: 'asc' },
+    include: await activeStateInclude(),
   });
   res.json(units.map(unitView));
 });
 
 publicRouter.get('/units/:code', async (req, res) => {
-  const u = await prisma.pollingUnit.findUnique({ where: { inecPuCode: String(req.params.code) }, include: { ward: true } });
+  const u = await prisma.pollingUnit.findUnique({ where: { inecPuCode: String(req.params.code) }, include: { ward: true, ...(await activeStateInclude()) } });
   if (!u) throw notFound('Polling unit not found');
   const live = await getUnitStatus(u.inecPuCode);
   res.json({ ...unitView(u), ward: { code: u.ward.inecWardCode, name: u.ward.name, lga: u.ward.lga, state: u.ward.state }, live });
@@ -220,6 +227,7 @@ publicRouter.get('/reports/wards/:code', async (req, res) => {
       score: current.score,
       band: current.band,
       baselineBand: current.baselineBand,
+      baselineScore: current.baselineScore,
       lgaRank: current.lgaRank,
       lgaWardCount: neighbours.length,
       components: breakdown?.components,
@@ -234,7 +242,7 @@ publicRouter.get('/reports/wards/:code', async (req, res) => {
     },
     history: history.map((h) => ({ electionId: h.electionId, electionName: h.election.name, date: h.election.date, score: h.score, band: h.band })),
     lgaRanking: neighbours.map((n) => ({ code: n.ward.inecWardCode, name: n.ward.name, score: n.score, band: n.band, rank: n.lgaRank })),
-    escalationLog: escalations.map((e) => ({ unitCode: e.unit.inecPuCode, unitName: e.unit.name, triggeredAt: e.triggeredAt, thresholdTime: e.thresholdTime, acknowledged: e.acknowledged })),
+    escalationLog: escalations.map((e) => ({ unitCode: e.unit.inecPuCode, unitName: e.unit.name, kind: e.kind, triggeredAt: e.triggeredAt, thresholdTime: e.thresholdTime, acknowledged: e.acknowledged })),
     source: 'Crowdsourced tracker reports and INEC public data. Scores operational performance only; does not assess results or individuals.',
   });
 });
@@ -272,6 +280,7 @@ publicRouter.get('/escalations', async (req, res) => {
   const logs = await prisma.escalationLog.findMany({
     where: { electionId: election.id, ...(wardCode ? { unit: { ward: { inecWardCode: wardCode } } } : {}) },
     include: { unit: { include: { ward: true } } },
+    // kind: "no_start" (no voting-started tap by the threshold) or "problem" (a reporter flagged one)
     orderBy: { triggeredAt: 'desc' },
     take: 500,
   });
@@ -281,6 +290,7 @@ publicRouter.get('/escalations', async (req, res) => {
       unitCode: l.unit.inecPuCode,
       unitName: l.unit.name,
       ward: { code: l.unit.ward.inecWardCode, name: l.unit.ward.name, lga: l.unit.ward.lga },
+      kind: l.kind,
       triggeredAt: l.triggeredAt,
       thresholdTime: l.thresholdTime,
       lastStatus: l.lastStatus,

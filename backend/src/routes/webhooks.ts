@@ -1,16 +1,26 @@
 /**
  * Provider webhooks: WhatsApp Cloud API, Africa's Talking USSD + SMS delivery.
+ *
+ * WhatsApp: X-Hub-Signature-256 verified (mandatory in production), then the
+ * payload is queued and acknowledged; the worker processes it, so a crash
+ * never loses an inbound message.
+ *
+ * Africa's Talking: the callback URL carries a secret token
+ * (/webhooks/at/<AT_WEBHOOK_TOKEN>/ussd), optionally plus an IP allowlist.
  */
-import { Router, type Request } from 'express';
+import crypto from 'node:crypto';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { env } from '../config/env.js';
 import { hashPhone } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
+import { redis } from '../lib/redis.js';
 import { sendWhatsAppText, verifyWebhookSignature } from '../providers/whatsapp.js';
+import { enqueueInbound } from '../queues/index.js';
 import { updateChecklistItem } from '../services/buddy.js';
-import { applyReceipt } from '../services/messaging.js';
+import { applyReceipt, touchInbound } from '../services/messaging.js';
 import { describeStatus, getUnitStatus, recordTap, STATUS_LABELS, TAP_STATUSES } from '../services/tracker.js';
-import { findUnitByDigits, handleUssd } from '../services/ussd.js';
+import { checkReporterPin, findUnitByDigits, handleUssd } from '../services/ussd.js';
 
 export const webhookRouter = Router();
 
@@ -22,10 +32,11 @@ webhookRouter.get('/whatsapp', (req, res) => {
   res.sendStatus(403);
 });
 
-interface WaMessage {
+export interface WaMessage {
   from: string;
   id: string;
   type: string;
+  timestamp?: string;
   text?: { body: string };
   interactive?: { button_reply?: { id: string }; list_reply?: { id: string } };
   button?: { payload: string };
@@ -38,19 +49,26 @@ interface WaStatus {
 
 webhookRouter.post('/whatsapp', async (req: Request & { rawBody?: Buffer }, res) => {
   if (!verifyWebhookSignature(req.rawBody, req.header('x-hub-signature-256'))) return res.sendStatus(401);
-  res.sendStatus(200); // ack fast; Meta retries on slow responses
-  try {
-    for (const entry of req.body?.entry ?? []) {
-      for (const change of entry.changes ?? []) {
-        const v = change.value ?? {};
-        for (const s of (v.statuses ?? []) as WaStatus[]) await applyReceipt(s.id, s.status, s.errors?.[0]?.title);
-        for (const m of (v.messages ?? []) as WaMessage[]) await handleInbound(m);
-      }
+  // queue first, ack second: Meta retries if we fail before the 200, and the worker retries after it
+  for (const entry of req.body?.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const v = change.value ?? {};
+      for (const s of (v.statuses ?? []) as WaStatus[]) await enqueueInbound({ kind: 'status', status: s });
+      for (const m of (v.messages ?? []) as WaMessage[]) await enqueueInbound({ kind: 'message', message: m });
     }
-  } catch (e) {
-    logger.error({ err: (e as Error).message }, 'whatsapp webhook processing failed');
   }
+  res.sendStatus(200);
 });
+
+/** Worker entry point for queued WhatsApp webhook items. */
+export async function processInbound(item: { kind: 'status'; status: WaStatus } | { kind: 'message'; message: WaMessage }) {
+  if (item.kind === 'status') return applyReceipt(item.status.id, item.status.status, item.status.errors?.[0]?.title);
+  return handleInbound(item.message);
+}
+
+/** A reporter unlocks WhatsApp tapping by sending "PIN <pin>"; the unlock lasts 12 hours. */
+const UNLOCK_SECONDS = 12 * 3600;
+const unlockKey = (reporterId: string) => `wa:unlocked:${reporterId}`;
 
 export async function handleInbound(m: WaMessage) {
   let phoneHash: string;
@@ -59,34 +77,56 @@ export async function handleInbound(m: WaMessage) {
   } catch {
     return;
   }
+  const to = `+${m.from}`;
+  // any inbound message opens the 24h free-form window for that Buddy
+  await touchInbound(phoneHash, m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date());
+
   const reply = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? m.button?.payload ?? '';
   const text = (m.text?.body ?? '').trim();
 
-  // Checklist quick replies: CHK:<itemId>:done|escalate
+  // Checklist quick replies: CHK:<itemId>:done|escalate (free-form buttons and template buttons)
   const chk = /^CHK:([^:]+):(done|escalate)$/.exec(reply);
   if (chk) {
     const buddy = await prisma.buddy.findUnique({ where: { phoneHash } });
     if (buddy) {
       await updateChecklistItem(buddy.id, chk[1]!, chk[2] as 'done' | 'escalate');
-      await sendWhatsAppText(`+${m.from}`, chk[2] === 'done' ? 'Noted, thank you!' : 'A volunteer coordinator in your ward will reach out.');
+      await sendWhatsAppText(to, chk[2] === 'done' ? 'Noted, thank you!' : 'A volunteer coordinator in your ward will reach out.');
     }
     return;
   }
 
-  // Field reporters: reply 1-4 (or quick reply TRK:<status>) to submit a status tap
+  // Field reporters: "PIN 123456" unlocks; then reply 1-4 to submit a status tap
   const reporter = await prisma.fieldReporter.findUnique({ where: { phoneHash } });
   if (reporter) {
+    const pinMsg = /^pin\s+(\d{4,8})$/i.exec(text);
+    if (pinMsg) {
+      const r = await checkReporterPin(reporter, pinMsg[1]!);
+      if (r === 'ok') await redis.set(unlockKey(reporter.id), '1', 'EX', UNLOCK_SECONDS);
+      await sendWhatsAppText(
+        to,
+        r === 'ok'
+          ? `Unlocked for 12 hours. Reply with a number:\n${TAP_STATUSES.map((s, i) => `${i + 1}. ${STATUS_LABELS[s].pcm}`).join('\n')}`
+          : r === 'locked'
+            ? 'Account locked. Ask your coordinator to reset your PIN.'
+            : 'Wrong PIN.',
+      );
+      return;
+    }
+    if (!(await redis.get(unlockKey(reporter.id)))) {
+      await sendWhatsAppText(to, 'Send "PIN" followed by your reporter PIN to start, e.g. PIN 123456.');
+      return;
+    }
     const trk = /^TRK:(\w+)$/.exec(reply)?.[1];
     const status = trk && (TAP_STATUSES as string[]).includes(trk) ? (trk as (typeof TAP_STATUSES)[number]) : TAP_STATUSES[Number(text) - 1];
     if (status) {
       try {
         await recordTap(reporter, { status, channel: 'whatsapp', clientId: `wa:${m.id}` });
-        await sendWhatsAppText(`+${m.from}`, `Recorded: ${STATUS_LABELS[status].pcm}. Thank you!`);
+        await sendWhatsAppText(to, `Recorded: ${STATUS_LABELS[status].pcm}. Thank you!`);
       } catch (e) {
-        await sendWhatsAppText(`+${m.from}`, `Not recorded: ${(e as Error).message}`);
+        await sendWhatsAppText(to, `Not recorded: ${(e as Error).message}`);
       }
     } else {
-      await sendWhatsAppText(`+${m.from}`, `Reply with a number:\n${TAP_STATUSES.map((s, i) => `${i + 1}. ${STATUS_LABELS[s].pcm}`).join('\n')}`);
+      await sendWhatsAppText(to, `Reply with a number:\n${TAP_STATUSES.map((s, i) => `${i + 1}. ${STATUS_LABELS[s].pcm}`).join('\n')}`);
     }
     return;
   }
@@ -96,18 +136,36 @@ export async function handleInbound(m: WaMessage) {
   if (st) {
     const code = await findUnitByDigits(st[1]!);
     const v = code ? await getUnitStatus(code) : null;
-    await sendWhatsAppText(`+${m.from}`, v ? describeStatus(v) : 'Polling unit not found. Send STATUS followed by the PU code on your PVC.');
+    await sendWhatsAppText(to, v ? describeStatus(v) : 'Polling unit not found. Send STATUS followed by the PU code on your PVC.');
     return;
   }
 
   await sendWhatsAppText(
-    `+${m.from}`,
+    to,
     `Welcome to Waka Go! To become a Buddy, register at ${env.PUBLIC_BASE_URL.replace(/\/$/, '')}/join. To check a polling unit, send: STATUS <PU code>.`,
   );
 }
 
-// ---- Africa's Talking USSD -----------------------------------------------------------------
-webhookRouter.post('/at/ussd', async (req, res) => {
+// ---- Africa's Talking ------------------------------------------------------------------
+const allowedIps = () => (env.AT_ALLOWED_IPS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Token in the URL path (+ optional IP allowlist). Unconfigured only outside production. */
+export function requireAtAuth(req: Request, res: Response, next: NextFunction) {
+  const token = String(req.params.token ?? '');
+  const expected = env.AT_WEBHOOK_TOKEN;
+  const tokenOk = expected
+    ? token.length === expected.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))
+    : env.NODE_ENV !== 'production';
+  const ips = allowedIps();
+  const ip = (req.ip ?? '').replace(/^::ffff:/, '');
+  if (!tokenOk || (ips.length && !ips.includes(ip))) {
+    logger.warn({ ip }, "rejected unauthenticated Africa's Talking callback");
+    return res.sendStatus(403);
+  }
+  next();
+}
+
+webhookRouter.post('/at/:token/ussd', requireAtAuth, async (req, res) => {
   const { sessionId = '', phoneNumber = '', text = '' } = req.body ?? {};
   let out: string;
   try {
@@ -119,8 +177,7 @@ webhookRouter.post('/at/ussd', async (req, res) => {
   res.type('text/plain').send(out);
 });
 
-// ---- Africa's Talking SMS delivery reports ---------------------------------------------------------
-webhookRouter.post('/at/sms-delivery', async (req, res) => {
+webhookRouter.post('/at/:token/sms-delivery', requireAtAuth, async (req, res) => {
   const { id, status, failureReason } = req.body ?? {};
   if (id) {
     const map: Record<string, 'delivered' | 'failed' | 'sent'> = { Success: 'delivered', Failed: 'failed', Rejected: 'failed', Sent: 'sent', Buffered: 'sent', Submitted: 'sent' };
@@ -129,4 +186,3 @@ webhookRouter.post('/at/sms-delivery', async (req, res) => {
   }
   res.sendStatus(200);
 });
-

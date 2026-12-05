@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+import { fetchWithTimeout } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 import type { SendResult } from './sms.js';
 
@@ -8,15 +9,23 @@ export interface QuickReply {
   title: string; // max 20 chars per WhatsApp rules
 }
 
-const configured = () => Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
+export const whatsappConfigured = () => Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
 
-async function post(payload: Record<string, unknown>): Promise<SendResult> {
-  if (!configured()) {
+/** Meta error codes meaning "outside the 24h window / re-engagement required". */
+const REENGAGEMENT_CODES = new Set([131047, 131051]);
+
+export interface WaSendResult extends SendResult {
+  /** true when Meta refused a free-form message because the 24h window is closed */
+  windowClosed?: boolean;
+}
+
+async function post(payload: Record<string, unknown>): Promise<WaSendResult> {
+  if (!whatsappConfigured()) {
     logger.info({ type: payload.type }, '[whatsapp:mock] would send WhatsApp message');
     return { ok: true, providerMsgId: `mock-wa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, mocked: true };
   }
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
       {
         method: 'POST',
@@ -24,8 +33,10 @@ async function post(payload: Record<string, unknown>): Promise<SendResult> {
         body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }),
       },
     );
-    const json = (await res.json()) as { messages?: { id: string }[]; error?: { message: string } };
-    if (!res.ok || !json.messages?.[0]) return { ok: false, error: json.error?.message ?? `HTTP ${res.status}` };
+    const json = (await res.json()) as { messages?: { id: string }[]; error?: { message: string; code?: number } };
+    if (!res.ok || !json.messages?.[0]) {
+      return { ok: false, error: json.error?.message ?? `HTTP ${res.status}`, windowClosed: REENGAGEMENT_CODES.has(json.error?.code ?? -1) };
+    }
     return { ok: true, providerMsgId: json.messages[0].id };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -34,11 +45,12 @@ async function post(payload: Record<string, unknown>): Promise<SendResult> {
 
 const waTo = (e164: string) => e164.replace(/^\+/, '');
 
+/** Free-form text. Only allowed within 24h of the user's last inbound message. */
 export function sendWhatsAppText(to: string, body: string) {
   return post({ to: waTo(to), type: 'text', text: { body, preview_url: false } });
 }
 
-/** Interactive message with up to 3 quick-reply buttons. */
+/** Interactive message with up to 3 quick-reply buttons. Same 24h rule as text. */
 export function sendWhatsAppButtons(to: string, body: string, buttons: QuickReply[]) {
   return post({
     to: waTo(to),
@@ -53,20 +65,23 @@ export function sendWhatsAppButtons(to: string, body: string, buttons: QuickRepl
   });
 }
 
+/** Meta rejects template parameters containing newlines, tabs or 4+ consecutive spaces. */
+export function sanitizeTemplateParam(v: string): string {
+  return v.replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 1000) || '-';
+}
+
 /**
- * Pre-approved template message (required outside the 24h customer-care window).
- * Template names must match those approved in Meta Business Manager.
+ * Pre-approved template message: the only kind Meta accepts outside the 24h
+ * customer-service window. `buttonPayloads` fill the template's quick-reply
+ * buttons in order (e.g. checklist Done / Need help).
  */
-export function sendWhatsAppTemplate(to: string, name: string, lang: string, params: string[]) {
-  return post({
-    to: waTo(to),
-    type: 'template',
-    template: {
-      name,
-      language: { code: lang },
-      components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }],
-    },
-  });
+export function sendWhatsAppTemplate(to: string, name: string, languageCode: string, params: string[], buttonPayloads: string[] = []) {
+  const components: Record<string, unknown>[] = [];
+  if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: sanitizeTemplateParam(text) })) });
+  buttonPayloads.forEach((payload, index) =>
+    components.push({ type: 'button', sub_type: 'quick_reply', index: String(index), parameters: [{ type: 'payload', payload }] }),
+  );
+  return post({ to: waTo(to), type: 'template', template: { name, language: { code: languageCode }, components } });
 }
 
 export function sendWhatsAppAudio(to: string, link: string) {
@@ -77,9 +92,12 @@ export function sendWhatsAppVideo(to: string, link: string, caption?: string) {
   return post({ to: waTo(to), type: 'video', video: { link, caption } });
 }
 
-/** Validate X-Hub-Signature-256 on inbound webhooks. Skipped when no app secret is configured. */
+/**
+ * Validate X-Hub-Signature-256. Without an app secret this only passes outside
+ * production (env.ts refuses to boot production without one).
+ */
 export function verifyWebhookSignature(rawBody: Buffer | undefined, header: string | undefined): boolean {
-  if (!env.WHATSAPP_APP_SECRET) return true;
+  if (!env.WHATSAPP_APP_SECRET) return env.NODE_ENV !== 'production';
   if (!rawBody || !header?.startsWith('sha256=')) return false;
   const expected = crypto.createHmac('sha256', env.WHATSAPP_APP_SECRET).update(rawBody).digest('hex');
   const got = header.slice(7);

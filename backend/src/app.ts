@@ -7,6 +7,8 @@ import { corsOrigins, env } from './config/env.js';
 import { attachPrincipal } from './lib/auth.js';
 import { HttpError } from './lib/errors.js';
 import { logger } from './lib/logger.js';
+import { limiter } from './lib/rateLimit.js';
+import { captureException } from './lib/sentry.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { adminRouter } from './routes/admin.js';
@@ -34,6 +36,8 @@ export function createApp() {
   app.use(express.urlencoded({ extended: false })); // Africa's Talking posts form-encoded
   if (env.NODE_ENV !== 'test') app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' } }));
   app.use(attachPrincipal);
+  // global per-IP ceiling across all instances; webhooks are excluded (providers burst, and are authenticated)
+  app.use('/v1', limiter('api', 60_000, env.API_RATE_LIMIT_PER_MIN));
 
   app.get('/health', async (_req, res) => {
     const [db, cache] = await Promise.allSettled([prisma.$queryRaw`SELECT 1`, redis.ping()]);
@@ -65,6 +69,7 @@ export function createApp() {
       return res.status(400).json({ error: { code: 'bad_request', message: 'Malformed JSON' } });
     }
     logger.error({ err }, 'unhandled error');
+    captureException(err);
     res.status(500).json({ error: { code: 'internal', message: 'Something went wrong' } });
   });
 

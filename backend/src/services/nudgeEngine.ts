@@ -2,56 +2,48 @@
  * Multilingual Nudge Engine (Build Doc §7.2).
  *
  * Gemini (primary) -> Groq (fallback) -> reviewed template. Every LLM output
- * is validated (non-partisan blocklist, length, no links/numbers we did not
- * supply) before it can be dispatched. Rider names are NEVER sent to the LLM:
- * the model sees the literal placeholder {rider} which we substitute after.
+ * is validated (non-partisan blocklist, length, no links, no numbers or times
+ * we did not supply) before it can be dispatched.
+ *
+ * Rider names are NEVER sent to the LLM: composition happens with the literal
+ * placeholder {rider}, which the caller substitutes per recipient. That also
+ * lets one generated message be cached and reused for every Buddy of a unit.
  */
+import crypto from 'node:crypto';
 import type { Language, LiteracyLevel, NudgeTrigger } from '@prisma/client';
+import { llmLanguages } from '../config/env.js';
+import { recordLlm } from '../lib/llmHealth.js';
+import { redis } from '../lib/redis.js';
 import { generate } from '../providers/llm.js';
-import { smsLimitFor } from '../providers/sms.js';
+import { fitSms, smsLimitFor } from '../providers/sms.js';
 import { fill, LANGUAGE_NAMES, TEMPLATES, type TemplateKey } from './templates.js';
 
 // --- Non-partisan blocklist -------------------------------------------------
 /** Matched case-sensitively as whole words (short acronyms collide with normal words otherwise). */
 const BLOCK_ACRONYMS = ['APC', 'PDP', 'LP', 'NNPP', 'APGA', 'ADC', 'SDP', 'YPP', 'ADP', 'PRP', 'ZLP', 'AAC', 'APM', 'BP', 'NRM', 'APP', 'AA'];
-/** Matched case-insensitively. */
+/**
+ * Matched case- and diacritic-insensitively (text is NFD-normalised and marks
+ * stripped, so "ẹgbẹ́ òṣèlú" matches "egbe oselu").
+ */
 const BLOCK_TERMS = [
-  'all progressives congress',
-  'peoples democratic party',
-  "people's democratic party",
-  'labour party',
-  'new nigeria peoples party',
-  'all progressives grand alliance',
-  'african democratic congress',
-  'social democratic party',
-  'tinubu',
-  'atiku',
-  'kwankwaso',
-  'shettima',
-  'peter obi',
-  'obidient',
-  'jagaban',
-  'vote for',
-  'vote against',
-  'do not vote',
-  "don't vote",
-  'candidate',
-  'party',
-  'campaign',
-  'rigging',
-  'rigged',
-  'rig the',
-  'winner',
-  'manifesto',
-  'aspirant',
-  'governor',
-  'senator',
-  'president',
-  'thumbprint for',
-  'dibo fun', // yo: vote for
-  'zabi', // ha: choose (as in "choose X")
-  'tuo vootu',
+  // English
+  'all progressives congress', 'peoples democratic party', "people's democratic party", 'labour party',
+  'new nigeria peoples party', 'all progressives grand alliance', 'african democratic congress', 'social democratic party',
+  'tinubu', 'atiku', 'kwankwaso', 'shettima', 'peter obi', 'obidient', 'jagaban',
+  'vote for', 'vote against', 'do not vote', "don't vote", 'candidate', 'party', 'campaign', 'rigging', 'rigged', 'rig the',
+  'winner', 'manifesto', 'aspirant', 'governor', 'senator', 'president', 'thumbprint for',
+  // Pidgin
+  'vote am', 'vote dem', 'no vote', 'una vote for',
+  // Hausa
+  "jam'iyya", 'jamiyya', 'jam iyya', "dan takara", "'yan takara", 'yan takara', 'zabi', 'ku zabi', 'kada ku zabi', 'gwamna', 'shugaban kasa', 'kamfe', 'magudi',
+  // Yoruba
+  'egbe oselu', 'oludije', 'dibo fun', 'e dibo fun', 'ma dibo', 'gomina', 'aare', 'ipolongo', 'magomago',
+  // Igbo
+  'otu ndoro ndoro', 'ndoro ndoro ochichi', 'onye na-azo', 'onye na azo', 'tuo vootu', 'votu maka', 'gomina', 'onye isi ala', 'mkpasa',
 ];
+
+const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’‘`]/g, "'");
+const FOLDED_TERMS = BLOCK_TERMS.map(fold);
 
 export interface ValidationResult {
   ok: boolean;
@@ -62,22 +54,36 @@ export function checkBlocklist(text: string): ValidationResult {
   for (const a of BLOCK_ACRONYMS) {
     if (new RegExp(`(^|[^A-Za-z])${a}([^A-Za-z]|$)`).test(text)) return { ok: false, reason: `blocked term "${a}"` };
   }
-  const lower = text.toLowerCase();
-  for (const t of BLOCK_TERMS) {
-    if (lower.includes(t)) return { ok: false, reason: `blocked term "${t}"` };
+  const folded = fold(text);
+  for (const t of FOLDED_TERMS) {
+    if (new RegExp(`(^|[^a-z])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(folded)) return { ok: false, reason: `blocked term "${t}"` };
   }
   return { ok: true };
 }
 
 const sentenceCount = (t: string) => t.split(/[.!?]+(\s|$)/).filter((s) => s.trim().length > 1).length;
 
-export function validateMessage(text: string, channel: 'whatsapp' | 'sms', allowedNumbers: string[] = []): ValidationResult {
+/** Digit groups present in the facts we supplied: anything else in the output is invented. */
+export function allowedDigitGroups(values: (string | number | undefined | null)[]): Set<string> {
+  const out = new Set<string>(['100']); // risk scores are written "NN/100"
+  for (const v of values) {
+    if (v == null) continue;
+    for (const m of String(v).match(/\d+/g) ?? []) {
+      out.add(m);
+      out.add(String(Number(m))); // "08" also allows "8"
+    }
+  }
+  return out;
+}
+
+export function validateMessage(text: string, channel: 'whatsapp' | 'sms', allowedDigits: Set<string> = new Set()): ValidationResult {
   const bl = checkBlocklist(text);
   if (!bl.ok) return bl;
   if (/https?:\/\/|www\./i.test(text)) return { ok: false, reason: 'contains a link' };
-  const numbers = text.match(/\+?\d[\d\s-]{6,}\d/g) ?? [];
-  if (numbers.some((n) => !allowedNumbers.some((a) => n.replace(/\D/g, '').includes(a.replace(/\D/g, ''))))) {
-    return { ok: false, reason: 'contains an unexpected phone number' };
+  // a phone number is one digit group when spaces/dashes are removed
+  const compact = text.replace(/(\d)[\s-]+(?=\d)/g, '$1');
+  for (const d of compact.match(/\d+/g) ?? []) {
+    if (!allowedDigits.has(d) && !allowedDigits.has(String(Number(d)))) return { ok: false, reason: `invented number or time "${d}"` };
   }
   if (channel === 'whatsapp') {
     if (text.length > 400) return { ok: false, reason: 'too long for WhatsApp' };
@@ -112,23 +118,36 @@ export interface ComposeInput {
   literacy: LiteracyLevel;
   channel: 'whatsapp' | 'sms';
   facts: NudgeFacts;
-  /** Set false to skip the LLM (e.g. bulk alerts while rate limited) */
+  /** Set false to force the reviewed template */
   useLlm?: boolean;
 }
 
 export interface Composed {
+  /** message text, still containing the literal {rider} placeholder where the Rider is named */
   text: string;
   generatedBy: 'gemini' | 'groq' | 'template';
   rejected?: string;
 }
 
+export const RIDER = '{rider}';
+
 const PURPOSE: Record<NudgeTrigger, string> = {
-  reminder: 'a reminder to the Buddy about a pending checklist step for the person they are bringing to vote',
+  reminder: 'a reminder to the Buddy about pending checklist steps for the person they are bringing to vote',
   checklist: 'introducing a checklist step the Buddy should complete for the person they are bringing',
   risk_alert: 'a polling unit risk briefing so the Buddy and their Rider can plan to arrive early',
   status_update: 'a live update about the status of the polling unit on election day, for the Buddy to relay to their Rider',
   escalation: 'telling the Buddy that their polling unit has not started and observers have been alerted, encouraging them to stay',
 };
+
+/**
+ * Time-critical election-day messages always use the reviewed template: they
+ * go out to every Buddy of a unit at once and must not wait on an LLM.
+ */
+const TEMPLATE_ONLY_TRIGGERS: NudgeTrigger[] = ['status_update', 'escalation'];
+
+export function llmAllowed(trigger: NudgeTrigger, language: Language): boolean {
+  return !TEMPLATE_ONLY_TRIGGERS.includes(trigger) && llmLanguages.has(language);
+}
 
 export function systemPrompt(language: Language, literacy: LiteracyLevel, channel: 'whatsapp' | 'sms'): string {
   return [
@@ -137,24 +156,26 @@ export function systemPrompt(language: Language, literacy: LiteracyLevel, channe
     literacy === 'simplified'
       ? 'Use very simple, everyday words a person with low literacy will understand. No jargon.'
       : 'Use clear, friendly, plain language.',
-    channel === 'sms'
-      ? 'Output exactly ONE short sentence, under 150 characters.'
-      : 'Output at most TWO short sentences.',
-    'State only the facts you are given. Never invent times, numbers, places or phone numbers.',
+    channel === 'sms' ? 'Output exactly ONE short sentence, under 150 characters.' : 'Output at most TWO short sentences.',
+    'State only the facts you are given. Never invent or change times, numbers, places or phone numbers; copy them exactly.',
     'Never mention any political party, candidate, office holder, campaign, result or who to vote for.',
-    'If you refer to the person being brought to vote, write the placeholder {rider} exactly; never invent a name.',
+    `If you refer to the person being brought to vote, write the placeholder ${RIDER} exactly; never invent a name.`,
     'Output only the message text: no quotes, no greeting labels, no emojis, no links.',
   ].join(' ');
 }
 
-export function userPrompt(trigger: NudgeTrigger, facts: NudgeFacts): string {
+const safeFacts = (facts: NudgeFacts) => {
   const { riderName: _omit, ...safe } = facts; // the Rider's name never leaves our servers
-  return `Purpose: ${PURPOSE[trigger]}.\nFacts (JSON): ${JSON.stringify(safe)}`;
+  return safe;
+};
+
+export function userPrompt(trigger: NudgeTrigger, facts: NudgeFacts): string {
+  return `Purpose: ${PURPOSE[trigger]}.\nFacts (JSON): ${JSON.stringify(safeFacts(facts))}`;
 }
 
-function templateVars(f: NudgeFacts) {
+function templateVars(f: NudgeFacts, rider: string) {
   return {
-    rider: f.riderName || 'your Rider',
+    rider,
     unit: f.unitName,
     score: f.score,
     reasons: f.reasons?.join('; '),
@@ -167,32 +188,60 @@ function templateVars(f: NudgeFacts) {
   };
 }
 
-export function renderTemplate(key: TemplateKey, language: Language, channel: 'whatsapp' | 'sms', facts: NudgeFacts): string {
-  const t = TEMPLATES[key][language] ?? TEMPLATES[key].en;
-  let text = fill(channel === 'sms' ? t.sms : t.wa, templateVars(facts));
-  if (channel === 'sms') {
-    const limit = smsLimitFor(text);
-    if (text.length > limit) text = `${text.slice(0, limit - 1)}…`.slice(0, limit);
-  }
-  return text;
+/** Ordered parameter values for a Meta template (see templates.ts#metaTemplate). */
+export function templateParams(vars: string[], facts: NudgeFacts): string[] {
+  const v = templateVars(facts, facts.riderName || 'your Rider') as Record<string, string | number | undefined>;
+  return vars.map((k) => String(v[k] ?? '-'));
 }
 
+export function renderTemplate(key: TemplateKey, language: Language, channel: 'whatsapp' | 'sms', facts: NudgeFacts, rider = facts.riderName || 'your Rider'): string {
+  const t = TEMPLATES[key][language] ?? TEMPLATES[key].en;
+  const text = fill(channel === 'sms' ? t.sms : t.wa, templateVars(facts, rider));
+  return channel === 'sms' ? fitSms(text) : text;
+}
+
+/** Substitute the Rider's name for the placeholder (after validation and caching). */
+export function personalise(text: string, riderName: string | null | undefined, language: Language): string {
+  const name = riderName || (language === 'pcm' ? 'your person' : 'your Rider');
+  return text.replaceAll(RIDER, name);
+}
+
+const cacheKey = (i: ComposeInput) =>
+  `nudgecache:${crypto
+    .createHash('sha256')
+    .update(JSON.stringify([i.trigger, i.templateKey, i.language, i.literacy, i.channel, safeFacts(i.facts)]))
+    .digest('hex')}`;
+
+const CACHE_TTL_SECONDS = 30 * 60;
+
+/** Compose with {rider} still in place. Identical inputs reuse one LLM result for 30 minutes. */
 export async function compose(input: ComposeInput): Promise<Composed> {
   const { trigger, templateKey, language, literacy, channel, facts } = input;
-  const allowed = facts.office ? [facts.office] : [];
-  let rejected: string | undefined;
+  const template = (): Composed => ({ text: renderTemplate(templateKey, language, channel, facts, RIDER), generatedBy: 'template' });
 
-  if (input.useLlm !== false) {
-    const out = await generate(systemPrompt(language, literacy, channel), userPrompt(trigger, facts));
-    if (out) {
-      const cleaned = out.text.replace(/^["'“”]+|["'“”]+$/g, '').trim();
-      const withName = cleaned.replaceAll('{rider}', facts.riderName || (language === 'pcm' ? 'your person' : 'your Rider'));
-      const v = validateMessage(withName, channel, allowed);
-      // validate the raw output too, so a Rider genuinely named "Obi" never trips or bypasses the filter
-      const vRaw = validateMessage(cleaned.replaceAll('{rider}', 'X'), channel, allowed);
-      if (vRaw.ok) return { text: withName, generatedBy: out.provider };
-      rejected = vRaw.reason ?? v.reason;
+  if (input.useLlm === false || !llmAllowed(trigger, language)) return template();
+
+  const key = cacheKey(input);
+  const cached = await redis.get(key);
+  if (cached) {
+    await recordLlm('cache_hit');
+    return JSON.parse(cached) as Composed;
+  }
+
+  let result: Composed;
+  const out = await generate(systemPrompt(language, literacy, channel), userPrompt(trigger, facts));
+  if (!out) {
+    result = template();
+  } else {
+    const cleaned = out.text.replace(/^["'“”]+|["'“”]+$/g, '').trim();
+    const allowed = allowedDigitGroups([facts.score, facts.time, facts.arrival, facts.deadline, facts.office, facts.item, facts.unitName, ...(facts.reasons ?? [])]);
+    const v = validateMessage(cleaned.replaceAll(RIDER, 'X'), channel, allowed);
+    if (v.ok) result = { text: cleaned, generatedBy: out.provider };
+    else {
+      await recordLlm('rejected');
+      result = { ...template(), rejected: v.reason };
     }
   }
-  return { text: renderTemplate(templateKey, language, channel, facts), generatedBy: 'template', rejected };
+  await redis.set(key, JSON.stringify(result), 'EX', CACHE_TTL_SECONDS);
+  return result;
 }

@@ -7,10 +7,10 @@ import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
-import { formatLocalTime } from '../lib/time.js';
-import { floodRiskFor } from '../providers/weather.js';
+import { formatLocalTime, localHour } from '../lib/time.js';
+import { floodRiskForCells, gridKey } from '../providers/weather.js';
 import { enqueueNudge } from '../queues/index.js';
-import { pollOpenAt } from './elections.js';
+import { isElectionDay, pollOpenAt } from './elections.js';
 import { arrivalLeadMinutes, explainRisk, getRiskWeights, riskBand, scoreRisk, setRiskWeights, type RiskResult } from './scoring.js';
 import { recomputeWardRisk } from './wards.js';
 
@@ -30,13 +30,15 @@ export async function scoreAllUnits(election: Election | null, opts: { fetchWeat
   const daysOut = election ? (election.date.getTime() - Date.now()) / 86400000 : Infinity;
   const fetchWeather = opts.fetchWeather ?? (daysOut <= 7 && daysOut >= -1);
   const wardIds = new Set<string>();
+  // one batched request per ~11 km grid cell set, not one per unit
+  const forecasts =
+    fetchWeather && election
+      ? await floodRiskForCells(units.filter((u) => u.lat != null && u.lng != null).map((u) => ({ lat: u.lat!, lng: u.lng! })), election.date)
+      : new Map<string, number>();
 
   for (const u of units) {
-    let flood = u.floodRiskForecast;
-    if (fetchWeather && election && u.lat != null && u.lng != null) {
-      const f = await floodRiskFor(u.lat, u.lng, election.date);
-      if (f != null) flood = f;
-    }
+    const cell = u.lat != null && u.lng != null ? gridKey({ lat: u.lat, lng: u.lng }) : null;
+    const flood = (cell ? forecasts.get(cell) : undefined) ?? u.floodRiskForecast;
     const r = scoreRisk({
       histLateOpeningRate: u.histLateOpeningRate,
       bvasFailuresPrior: u.bvasFailuresPrior,
@@ -68,6 +70,20 @@ export async function getUnitRisk(unitId: string): Promise<StoredRisk | null> {
 
 export function recommendedArrival(election: Election, score: number): Date {
   return new Date(pollOpenAt(election).getTime() - arrivalLeadMinutes(riskBand(score)) * 60000);
+}
+
+/**
+ * Which briefing round is due at `now` (checked hourly by the worker):
+ *  - t48: within 48h (and more than 24h) before polls open
+ *  - morning: election day, from 06:00 Lagos time until 3h after polls open
+ * Dedup keys make each round go out once per pair.
+ */
+export function briefingRoundDue(election: Election, now = new Date()): 't48' | 'morning' | null {
+  const open = pollOpenAt(election);
+  const hoursToOpen = (open.getTime() - now.getTime()) / 3600000;
+  if (hoursToOpen <= 48 && hoursToOpen > 24) return 't48';
+  if (isElectionDay(election, now) && localHour(now) >= 6 && now.getTime() < open.getTime() + 3 * 3600000) return 'morning';
+  return null;
 }
 
 /**

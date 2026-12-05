@@ -34,7 +34,9 @@ trackerRouter.post('/sync', async (req, res) => {
   const p = principalOf(req, 'reporter');
   const { taps } = body(req, z.object({ taps: z.array(tap.extend({ clientId: z.string().min(8).max(100) })).min(1).max(100) }));
   const reporter = await reporterOf(p.id);
-  const sorted = [...taps].sort((a, b) => (a.clientTimestamp ?? '').localeCompare(b.clientTimestamp ?? ''));
+  // compare instants, not strings: "…Z" and "…+01:00" timestamps must interleave correctly
+  const t = (x: { clientTimestamp?: string }) => (x.clientTimestamp ? Date.parse(x.clientTimestamp) : Date.now());
+  const sorted = [...taps].sort((a, b) => t(a) - t(b));
   const results = [];
   for (const t of sorted) {
     try {

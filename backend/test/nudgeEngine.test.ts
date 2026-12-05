@@ -30,7 +30,7 @@ describe('validation', () => {
   it('rejects links and unexpected numbers', () => {
     expect(validateMessage('Go to http://x.y now', 'whatsapp').ok).toBe(false);
     expect(validateMessage('Call 08012345678 now', 'whatsapp').ok).toBe(false);
-    expect(validateMessage('Call 08012345678 now', 'whatsapp', ['08012345678']).ok).toBe(true);
+    expect(validateMessage('Call 08012345678 now', 'whatsapp', new Set(['08012345678'])).ok).toBe(true);
   });
 
   it('enforces 2 sentences on WhatsApp', () => {
@@ -65,5 +65,53 @@ describe('templates', () => {
 
   it('never sends the Rider name to the LLM', () => {
     expect(userPrompt('reminder', { riderName: 'Mama Chioma', item: 'x' })).not.toContain('Chioma');
+  });
+});
+
+describe('hardening', () => {
+  it('blocklist ignores diacritics and covers Hausa, Yoruba and Igbo', async () => {
+    const { checkBlocklist } = await import('../src/services/nudgeEngine.js');
+    expect(checkBlocklist('Ẹ dìbò fún ẹgbẹ́ òṣèlú yìí').ok).toBe(false);
+    expect(checkBlocklist("Ku zabi jam'iyyar mu").ok).toBe(false);
+    expect(checkBlocklist('Otu ndọrọ ndọrọ ọchịchị').ok).toBe(false);
+    expect(checkBlocklist('Idibo ti bere ni ibudo yin').ok).toBe(true);
+  });
+
+  it('rejects numbers and times the facts did not contain', async () => {
+    const { allowedDigitGroups, validateMessage } = await import('../src/services/nudgeEngine.js');
+    const allowed = allowedDigitGroups([68, '8:00 am']);
+    expect(validateMessage('Risk 68/100. Go by 8:00 am.', 'whatsapp', allowed).ok).toBe(true);
+    expect(validateMessage('Risk 68/100. Go by 7:30 am.', 'whatsapp', allowed).reason).toMatch(/invented/);
+    expect(validateMessage('Call 0803 123 4567.', 'whatsapp', allowed).ok).toBe(false);
+  });
+
+  it('election-day status messages and non-reviewed languages never use the LLM', async () => {
+    const { llmAllowed } = await import('../src/services/nudgeEngine.js');
+    expect(llmAllowed('status_update', 'en')).toBe(false);
+    expect(llmAllowed('escalation', 'pcm')).toBe(false);
+    expect(llmAllowed('risk_alert', 'ha')).toBe(false);
+    expect(llmAllowed('risk_alert', 'pcm')).toBe(true);
+  });
+
+  it('every template converts to a valid Meta template', async () => {
+    const { metaTemplate, TEMPLATES } = await import('../src/services/templates.js');
+    for (const key of Object.keys(TEMPLATES) as (keyof typeof TEMPLATES)[]) {
+      if (key === 'otp') continue; // OTP goes by SMS only
+      for (const lang of ['en', 'pcm', 'ha', 'yo', 'ig'] as const) {
+        const t = metaTemplate(key, lang);
+        expect(t.name).toMatch(/^wakago_[a-z_]+_(en|pcm|ha|yo|ig)$/);
+        expect(t.body, `${t.name} starts with a variable`).not.toMatch(/^\{\{/);
+        expect(t.body, `${t.name} ends with a variable`).not.toMatch(/\}\}[\s.!]*$/);
+        expect(t.body, `${t.name} has adjacent variables`).not.toMatch(/\}\}\s*\{\{/);
+        expect(t.body.match(/\{\{\d+\}\}/g)?.length ?? 0).toBe(t.vars.length);
+      }
+    }
+  });
+
+  it('SMS fitting respects the 70-char limit when diacritics are present', async () => {
+    const { fitSms } = await import('../src/providers/sms.js');
+    const ucs = `Ìdìbò ${'a'.repeat(100)}`;
+    expect(fitSms(ucs).length).toBeLessThanOrEqual(70);
+    expect(fitSms('x '.repeat(100)).length).toBeLessThanOrEqual(160);
   });
 });

@@ -7,15 +7,19 @@ import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { bullConnection, redis } from './lib/redis.js';
+import { captureException, flushSentry, initSentry } from './lib/sentry.js';
 import { closeQueues, queue, type DeliverJob, type QueueName } from './queues/index.js';
-import { matchRider, sendChecklistReminders } from './services/buddy.js';
+import { processInbound } from './routes/webhooks.js';
+import { matchRider, notifyAssist, rematchWaitingRiders, sendChecklistReminders } from './services/buddy.js';
 import { activeElection, isElectionDay } from './services/elections.js';
-import { runEscalationCheck, runStalledCheck } from './services/escalation.js';
+import { escalateProblem, runEscalationCheck, runStalledCheck } from './services/escalation.js';
 import { deliverNudge, sendSmsFallback } from './services/messaging.js';
 import { computeAllCards } from './services/reportCard.js';
 import { purgeExpiredEventData } from './services/retention.js';
-import { scoreAllUnits, sendRiskBriefings } from './services/risk.js';
+import { briefingRoundDue, scoreAllUnits, sendRiskBriefings } from './services/risk.js';
 import { fanOutStatusChange, type TapStatus } from './services/tracker.js';
+
+initSentry('worker');
 
 type Processor = (job: Job) => Promise<unknown>;
 
@@ -37,14 +41,12 @@ export const processors: Record<QueueName, Processor> = {
     if (!e) return 'no active election';
     if (job.name === 'briefings') return sendRiskBriefings(e, job.data.round);
     if (job.name === 'briefings-tick') {
-      // fires hourly; sends the T-48h round and the election-morning round when due
-      const hoursOut = (e.date.getTime() - Date.now()) / 3600000;
-      if (hoursOut <= 49 && hoursOut > 23) return sendRiskBriefings(e, 't48');
-      if (isElectionDay(e) && new Date().getUTCHours() + 1 >= 6) return sendRiskBriefings(e, 'morning');
-      return 'not due';
+      const round = briefingRoundDue(e);
+      return round ? sendRiskBriefings(e, round) : 'not due';
     }
   },
   escalation: async (job) => {
+    if (job.name === 'problem') return (await escalateProblem(job.data.unitId, job.data.electionId, new Date(job.data.at)))?.id ?? 'duplicate';
     const e = await activeElection();
     if (!e) return 'no active election';
     if (job.name === 'check') return (await runEscalationCheck(e)).length;
@@ -52,7 +54,9 @@ export const processors: Record<QueueName, Processor> = {
   },
   buddy: async (job) => {
     if (job.name === 'match') return matchRider(job.data.riderId);
+    if (job.name === 'rematch') return rematchWaitingRiders();
     if (job.name === 'reminders') return sendChecklistReminders();
+    if (job.name === 'assist-notice') return (await notifyAssist(job.data.assistId))?.id ?? null;
   },
   reports: async (job) => {
     const e = await activeElection();
@@ -60,15 +64,17 @@ export const processors: Record<QueueName, Processor> = {
     if (job.name === 'compute-tick') return e && isElectionDay(e) ? computeAllCards(e) : 'not election day';
     if (job.name === 'retention') return purgeExpiredEventData();
   },
+  inbound: async (job) => processInbound(job.data),
 };
 
 async function registerSchedules() {
   const tz = 'Africa/Lagos';
   await queue('risk').upsertJobScheduler('nightly-risk', { pattern: '0 2 * * *', tz }, { name: 'score-all', data: { scheduled: true } });
-  await queue('risk').upsertJobScheduler('briefings-tick', { pattern: '0 * * * *', tz }, { name: 'briefings-tick' });
+  await queue('risk').upsertJobScheduler('briefings-tick', { pattern: '5 * * * *', tz }, { name: 'briefings-tick' });
   await queue('escalation').upsertJobScheduler('escalation-check', { every: 60_000 }, { name: 'check' });
   await queue('escalation').upsertJobScheduler('stalled-check', { every: 15 * 60_000 }, { name: 'stalled' });
   await queue('buddy').upsertJobScheduler('checklist-reminders', { pattern: '0 9 * * *', tz }, { name: 'reminders' });
+  await queue('buddy').upsertJobScheduler('rematch', { pattern: '0 */6 * * *', tz }, { name: 'rematch' });
   await queue('reports').upsertJobScheduler('report-tick', { every: 10 * 60_000 }, { name: 'compute-tick' });
   await queue('reports').upsertJobScheduler('retention', { pattern: '30 3 * * *', tz }, { name: 'retention' });
 }
@@ -77,13 +83,16 @@ const workers = (Object.keys(processors) as QueueName[]).map(
   (name) =>
     new Worker(name, processors[name], {
       connection: bullConnection(),
-      concurrency: name === 'nudges' ? 10 : 2,
+      concurrency: name === 'nudges' ? 10 : name === 'inbound' ? 5 : 2,
       // stay well inside WhatsApp Cloud API throughput limits
       limiter: name === 'nudges' ? { max: 40, duration: 1000 } : undefined,
     }),
 );
 for (const w of workers) {
-  w.on('failed', (job, err) => logger.error({ queue: w.name, job: job?.name, err: err.message }, 'job failed'));
+  w.on('failed', (job, err) => {
+    logger.error({ queue: w.name, job: job?.name, attempts: job?.attemptsMade, err: err.message }, 'job failed');
+    captureException(err, { queue: w.name, job: job?.name });
+  });
 }
 
 if (env.RUN_SCHEDULERS) await registerSchedules();
@@ -94,6 +103,7 @@ async function shutdown() {
   await closeQueues();
   await prisma.$disconnect();
   redis.disconnect();
+  await flushSentry();
   process.exit(0);
 }
 process.on('SIGTERM', () => void shutdown());

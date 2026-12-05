@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { productionProblems } from '../src/config/env.js';
+import { averageOpeningMinutes } from '../src/services/reportCard.js';
+import { inServiceWindow } from '../src/services/messaging.js';
+import { briefingRoundDue } from '../src/services/risk.js';
+import { atLocalTime } from '../src/lib/time.js';
+import type { Election } from '@prisma/client';
+
+const election = {
+  id: 'e',
+  name: 'x',
+  date: new Date('2027-02-20'),
+  pollOpenTime: '08:30',
+  escalationThreshold: '10:00',
+  escalationOverrides: {},
+  pvcCollectionDeadline: null,
+  isActive: true,
+  activatedAt: null,
+  createdAt: new Date(),
+} as Election;
+
+describe('production guard', () => {
+  const base = {
+    NODE_ENV: 'production',
+    DEV_MODE: false,
+    PHONE_ENC_KEY: 'ab'.repeat(32),
+    JWT_SECRET: 'x'.repeat(40),
+    PHONE_HASH_PEPPER: 'y'.repeat(20),
+    WHATSAPP_APP_SECRET: 's',
+    WHATSAPP_VERIFY_TOKEN: 'custom',
+    AT_WEBHOOK_TOKEN: 't'.repeat(30),
+  } as Parameters<typeof productionProblems>[0];
+
+  it('accepts a safe production config', () => expect(productionProblems(base)).toEqual([]));
+
+  it('refuses dev mode, placeholder keys and missing webhook secrets', () => {
+    const p = productionProblems({ ...base, DEV_MODE: true, PHONE_ENC_KEY: '0'.repeat(64), WHATSAPP_APP_SECRET: undefined, AT_WEBHOOK_TOKEN: undefined, JWT_SECRET: 'dev-only-change-me-dev-only-change-me' });
+    expect(p.join('\n')).toMatch(/DEV_MODE/);
+    expect(p.join('\n')).toMatch(/PHONE_ENC_KEY/);
+    expect(p.join('\n')).toMatch(/WHATSAPP_APP_SECRET/);
+    expect(p.join('\n')).toMatch(/AT_WEBHOOK_TOKEN/);
+    expect(p.join('\n')).toMatch(/JWT_SECRET/);
+  });
+
+  it('never complains outside production', () => expect(productionProblems({ ...base, NODE_ENV: 'development', DEV_MODE: true })).toEqual([]));
+});
+
+describe('report card opening time', () => {
+  it('counts never-opened units as 180 minutes once the threshold has passed', () => {
+    // 1 of 10 units opened 5 minutes late: before, this scored as a 5-minute ward
+    expect(averageOpeningMinutes([5], 9, true)).toBe(162.5);
+    expect(averageOpeningMinutes([5], 9, false)).toBe(5);
+    expect(averageOpeningMinutes([], 0, true)).toBeNull();
+    expect(averageOpeningMinutes([-10], 0, true)).toBe(0);
+  });
+});
+
+describe('WhatsApp service window', () => {
+  const now = new Date('2027-02-18T12:00:00Z');
+  it('is open only within 24h of the last inbound message', () => {
+    expect(inServiceWindow({ lastInboundAt: null }, now)).toBe(false);
+    expect(inServiceWindow({ lastInboundAt: new Date(now.getTime() - 3600_000) }, now)).toBe(true);
+    expect(inServiceWindow({ lastInboundAt: new Date(now.getTime() - 24 * 3600_000) }, now)).toBe(false);
+  });
+});
+
+describe('briefing timing (Lagos time, from poll-open)', () => {
+  it('sends the T-48h round within 48h of polls opening, not at midnight UTC', () => {
+    expect(briefingRoundDue(election, atLocalTime('2027-02-18', '08:00'))).toBeNull(); // 48.5h out
+    expect(briefingRoundDue(election, atLocalTime('2027-02-18', '09:00'))).toBe('t48');
+    expect(briefingRoundDue(election, atLocalTime('2027-02-19', '09:00'))).toBeNull(); // 23.5h out
+  });
+
+  it('sends the morning round from 06:00 Lagos time on election day', () => {
+    expect(briefingRoundDue(election, atLocalTime('2027-02-20', '05:30'))).toBeNull();
+    expect(briefingRoundDue(election, atLocalTime('2027-02-20', '06:05'))).toBe('morning');
+    expect(briefingRoundDue(election, atLocalTime('2027-02-20', '12:00'))).toBeNull();
+  });
+});

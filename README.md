@@ -35,14 +35,16 @@ CI (`.github/workflows/backend.yml`) runs the type-check, tests and build agains
 
 With Docker: `docker compose up --build`, then `docker compose run --rm seed` for demo data.
 
-When no WhatsApp, Africa's Talking or Gemini keys are set, messages are **logged instead of sent** and nudges use the reviewed templates, so the whole system runs locally with no accounts. With `DEV_MODE=true`, OTP codes come back in the API response. Turn this off in production.
+When no WhatsApp, Africa's Talking or Gemini keys are set, messages are **logged instead of sent** and nudges use the reviewed templates, so the whole system runs locally with no accounts. With `DEV_MODE=true` (set in `.env.example`, off by default), OTP codes come back in the API response. In production the server refuses to start with dev mode, placeholder keys or missing webhook secrets; see the checklist at the bottom of `backend/.env.example`.
 
-Try the demo story:
+Try the demo story. Africa's Talking callbacks carry a secret path token (`AT_WEBHOOK_TOKEN`); locally, with none set, any value works. Tracker taps are only accepted on election day (the seed's is 2027-02-20), so outside that day the USSD tap answers with a refusal.
 ```bash
-# Corporal Bello taps "Voting don start" over USSD
-curl -XPOST localhost:4000/webhooks/at/ussd -d 'sessionId=a&phoneNumber=%2B2348051234567&text=6*1234*3*1'
+# Corporal Bello (PIN 123456) taps "Voting don start" over USSD
+curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=a&phoneNumber=%2B2348051234567&text=6*123456*3*1'
 # a voter checks the unit over USSD (Pidgin, PU code digits only)
-curl -XPOST localhost:4000/webhooks/at/ussd -d 'sessionId=b&phoneNumber=%2B2348031234567&text=2*041901001'
+curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=b&phoneNumber=%2B2348031234567&text=2*041901001'
+# Mama Chioma ends her pairing with the release code her Buddy gave her
+curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=c&phoneNumber=%2B2348090000000&text=7*CHIOMA'
 curl localhost:4000/v1/units/04-19-01-001/status
 ```
 
@@ -69,8 +71,14 @@ curl localhost:4000/v1/units/04-19-01-001/status
 
 - **Phone numbers.** The doc says to store SHA-256 hashes only, but Buddies, reporters and observers must be messaged later. So we store a **peppered HMAC-SHA256** for lookup (plain SHA-256 of a phone number can be reversed by brute force) plus an **AES-256-GCM ciphertext** only for people we message. Riders never have a phone stored.
 - **Rider names never reach the LLM.** The model sees `{rider}`, and the name is substituted after validation.
-- **USSD is stateless.** Each step is re-derived from Africa's Talking's `text`. The reporter PIN is re-checked at every step and locked after 5 failures. The final step is idempotent per session.
-- **Tracker taps:** the newest *submission* time drives current status. `votingStartedAt` keeps the earliest start. Late syncs are flagged `syncedLate`.
+- **USSD is stateless.** Each step is re-derived from Africa's Talking's `text`. Reporter PINs are 6 digits and re-checked at every step: 5 wrong tries pause the phone for 15 minutes, 10 lock the account until a coordinator resets the PIN. The final step is idempotent per session.
+- **Unit status is per election** (`UnitElectionState`), so a new election starts clean and history is kept.
+- **Tracker taps:** only accepted on the active election's day. The newest *submission* time drives current status. `votingStartedAt` keeps the earliest start. Late syncs are flagged `syncedLate`. Every update is a conditional write, so concurrent taps cannot overwrite a newer status.
+- **Escalation only covers units with a verified reporter** (or any tap). Silence at an unwatched unit means "no data", not "not started". Each alert is claimed once by a unique key, sent by SMS and email, and retried until every recipient succeeds; after `ESCALATION_MAX_ATTEMPTS` a Sentry alert is raised. "Problem" taps escalate too, at most once an hour per unit.
+- **WhatsApp 24-hour window.** Free text (LLM or template) is only sent within 24 h of the Buddy's last message. Outside it, the matching Meta-approved template is sent (`docs/whatsapp-templates.md`). If Meta says the window is closed, the send falls back to the template.
+- **LLM guardrails.** Election-day status and escalation messages always use templates. The LLM only writes in `LLM_LANGUAGES` (en, pcm by default). Output is rejected if it contains a link, a partisan term (in any of the five languages, ignoring diacritics), or any number or time that was not in the facts. Results are cached per template and facts, so a fan-out to 500 Buddies makes one LLM call.
+- **Report card baseline** is the readiness score snapshotted when the election is activated, and never-opened units count as 3 hours late once the threshold has passed. Fund disbursement requires a baseline.
+- **Riders can leave without their Buddy.** Each Rider has a 6-character release code (shown to the Buddy to pass on), usable by USSD option 7 or by a coordinator.
 - **Readiness** = 0.8 × PVC coverage + 0.2 × historical turnout − relocation penalty. **Report card** = 40% readiness + 35% opening (0 at 3 h late) + 25% turnout. Weights are re-normalised while a component is missing. The constants are in `services/scoring.ts`, and the unit tests reproduce the doc's demo numbers.
 
 ## Before the pilot
@@ -78,6 +86,7 @@ curl localhost:4000/v1/units/04-19-01-001/status
 - Hausa, Yoruba and Igbo templates in `services/templates.ts` are **drafts** and need native-speaker review (§7.3).
 - Seed ward and PU codes are **synthetic**. Load INEC open data through `/v1/admin/import/*`.
 - The risk weights are hand-set placeholders until `npm run risk:train` is run on historical INEC data (§7.1).
-- WhatsApp templates must be pre-approved in Meta Business Manager for messages outside the 24 h window (`providers/whatsapp.ts#sendWhatsAppTemplate`).
-- Observer email alerts are logged, not sent yet (no email provider wired).
+- WhatsApp templates in `docs/whatsapp-templates.md` must be approved in Meta Business Manager, and `WHATSAPP_TEMPLATE_LOCALES` set to the locale each was approved under.
+- Observer email alerts need `SMTP_URL`; without it they are logged.
+- Check `GEMINI_MODEL` against Google's current model list before the pilot.
 - Audio guide generation (TTS) is out of scope for the API. Assets are registered by URL via `/v1/admin/media`.

@@ -1,25 +1,27 @@
 /**
  * "Where Materials Dey" Tracker (Build Doc §5 Feature 3.1, §8 offline queue).
+ * Live unit state is per election (UnitElectionState), never on PollingUnit.
  */
-import type { Channel, FieldReporter, PollingUnit, UnitStatusValue } from '@prisma/client';
+import { Prisma, type Channel, type Election, type FieldReporter, type Language, type UnitStatusValue } from '@prisma/client';
 import { env } from '../config/env.js';
 import { badRequest } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
-import { formatLocalTime } from '../lib/time.js';
-import { enqueueNudge, enqueueStatusChanged } from '../queues/index.js';
+import { atLocalTime, formatLocalTime } from '../lib/time.js';
+import { enqueueNudge, enqueueProblem, enqueueStatusChanged } from '../queues/index.js';
 import { activeElection } from './elections.js';
 import type { TemplateKey } from './templates.js';
 
 export type TapStatus = Exclude<UnitStatusValue, 'unknown'>;
 export const TAP_STATUSES: TapStatus[] = ['materials_arrived', 'bvas_ok', 'voting_started', 'problem'];
 
-export const STATUS_LABELS: Record<UnitStatusValue, { pcm: string; en: string }> = {
-  unknown: { pcm: 'No update yet', en: 'No update yet' },
-  materials_arrived: { pcm: 'Materials don land', en: 'Materials have arrived' },
-  bvas_ok: { pcm: 'BVAS dey work', en: 'BVAS is working' },
-  voting_started: { pcm: 'Voting don start', en: 'Voting has started' },
-  problem: { pcm: 'Problem dey', en: 'Problem reported' },
+/** en + pcm reviewed; ha / yo / ig are drafts pending native-speaker review. */
+export const STATUS_LABELS: Record<UnitStatusValue, Record<Language, string>> = {
+  unknown: { en: 'No update yet', pcm: 'No update yet', ha: 'Babu labari tukuna', yo: 'Ko si iroyin sibe', ig: 'Enweghi ozi ugbu a' },
+  materials_arrived: { en: 'Materials have arrived', pcm: 'Materials don land', ha: 'Kayan zabe sun iso', yo: 'Ohun elo idibo ti de', ig: 'Ngwa ntuli aka eruola' },
+  bvas_ok: { en: 'BVAS is working', pcm: 'BVAS dey work', ha: 'BVAS na aiki', yo: 'BVAS n sise', ig: 'BVAS na-aru oru' },
+  voting_started: { en: 'Voting has started', pcm: 'Voting don start', ha: 'An fara zabe', yo: 'Idibo ti bere', ig: 'Ntuli aka amalitela' },
+  problem: { en: 'Problem reported', pcm: 'Problem dey', ha: 'An samu matsala', yo: 'Isoro wa', ig: 'Enwere nsogbu' },
 };
 
 /** A tap is "late" when it reaches us more than this long after it was made. */
@@ -43,12 +45,28 @@ export interface TapResult {
   timestamp: Date;
 }
 
-export async function recordTap(reporter: Pick<FieldReporter, 'id' | 'unitId' | 'verified'>, input: TapInput, now = new Date()): Promise<TapResult> {
+const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+
+export function electionDayBounds(e: Election) {
+  const start = atLocalTime(e.date, '00:00');
+  return { start, end: new Date(start.getTime() + 24 * 3600 * 1000) };
+}
+
+async function duplicateOf(clientId: string): Promise<TapResult | null> {
+  const dup = await prisma.unitStatus.findUnique({ where: { clientId } });
+  return dup && { id: dup.id, duplicate: true, syncedLate: dup.syncedLate, appliedToUnit: false, timestamp: dup.timestamp };
+}
+
+export async function recordTap(
+  reporter: Pick<FieldReporter, 'id' | 'unitId' | 'verified'>,
+  input: TapInput,
+  now = new Date(),
+): Promise<TapResult> {
   if (!reporter.verified) throw badRequest('Reporter is not verified yet');
 
   if (input.clientId) {
-    const dup = await prisma.unitStatus.findUnique({ where: { clientId: input.clientId } });
-    if (dup) return { id: dup.id, duplicate: true, syncedLate: dup.syncedLate, appliedToUnit: false, timestamp: dup.timestamp };
+    const dup = await duplicateOf(input.clientId);
+    if (dup) return dup;
   }
 
   let ts = input.clientTimestamp ? new Date(input.clientTimestamp) : now;
@@ -59,49 +77,67 @@ export async function recordTap(reporter: Pick<FieldReporter, 'id' | 'unitId' | 
   if (ageMs > env.LATE_SYNC_MAX_HOURS * 3600 * 1000) {
     throw badRequest(`Submissions older than ${env.LATE_SYNC_MAX_HOURS} hours are not accepted`);
   }
-  const syncedLate = ageMs > LATE_THRESHOLD_MS;
 
-  const unit = await prisma.pollingUnit.findUniqueOrThrow({ where: { id: reporter.unitId } });
   const election = await activeElection();
+  if (!election) throw badRequest('No active election');
+  const day = electionDayBounds(election);
+  if (ts < day.start || ts >= day.end) throw badRequest('Status taps are only accepted on election day');
+
+  const syncedLate = ageMs > LATE_THRESHOLD_MS;
+  const unit = await prisma.pollingUnit.findUniqueOrThrow({ where: { id: reporter.unitId } });
 
   // Geotag = the polling unit's own coordinates, never the reporter's GPS track (§12).
-  const row = await prisma.unitStatus.create({
-    data: {
-      unitId: unit.id,
-      reporterId: reporter.id,
-      electionId: election?.id ?? null,
-      status: input.status,
-      timestamp: ts,
-      receivedAt: now,
-      lat: unit.lat,
-      lng: unit.lng,
-      syncedLate,
-      channel: input.channel,
-      clientId: input.clientId ?? null,
-    },
-  });
-
-  // Only the newest tap (by submission time) drives the unit's current status.
-  const isNewest = !unit.statusUpdatedAt || ts >= unit.statusUpdatedAt;
-  const votingStartedAt =
-    input.status === 'voting_started' && (!unit.votingStartedAt || ts < unit.votingStartedAt) ? ts : unit.votingStartedAt;
-
-  let applied = false;
-  if (isNewest || votingStartedAt !== unit.votingStartedAt) {
-    const updated = await prisma.pollingUnit.update({
-      where: { id: unit.id },
+  let row;
+  try {
+    row = await prisma.unitStatus.create({
       data: {
-        ...(isNewest ? { currentStatus: input.status, statusUpdatedAt: ts } : {}),
-        votingStartedAt,
+        unitId: unit.id,
+        reporterId: reporter.id,
+        electionId: election.id,
+        status: input.status,
+        timestamp: ts,
+        receivedAt: now,
+        lat: unit.lat,
+        lng: unit.lng,
+        syncedLate,
+        channel: input.channel,
+        clientId: input.clientId ?? null,
       },
     });
-    await cacheUnitStatus(updated);
-    applied = isNewest;
-    if (isNewest && unit.currentStatus !== input.status) {
-      await enqueueStatusChanged(unit.id, input.status, ts.toISOString());
-    }
+  } catch (e) {
+    // a concurrent replay of the same clientId won the insert
+    if (input.clientId && isUniqueViolation(e)) return (await duplicateOf(input.clientId))!;
+    throw e;
   }
-  return { id: row.id, duplicate: false, syncedLate, appliedToUnit: applied, timestamp: ts };
+
+  const key = { unitId_electionId: { unitId: unit.id, electionId: election.id } };
+  const before = await prisma.unitElectionState.upsert({ where: key, create: { unitId: unit.id, electionId: election.id }, update: {} });
+
+  // Conditional updates make "newest submission wins" atomic under concurrent taps.
+  const applied = await prisma.unitElectionState.updateMany({
+    where: { id: before.id, OR: [{ statusUpdatedAt: null }, { statusUpdatedAt: { lte: ts } }] },
+    data: { currentStatus: input.status, statusUpdatedAt: ts },
+  });
+  if (input.status === 'voting_started') {
+    await prisma.unitElectionState.updateMany({
+      where: { id: before.id, OR: [{ votingStartedAt: null }, { votingStartedAt: { gt: ts } }] },
+      data: { votingStartedAt: ts },
+    });
+  }
+  if (input.status === 'problem') {
+    await prisma.unitElectionState.updateMany({
+      where: { id: before.id, OR: [{ lastProblemAt: null }, { lastProblemAt: { lt: ts } }] },
+      data: { lastProblemAt: ts },
+    });
+    // "Problem dey" triggers an escalation review by observers (§5 Feature 3.1)
+    await enqueueProblem(unit.id, election.id, ts.toISOString());
+  }
+
+  await refreshStatusCache(unit.id, election.id);
+  if (applied.count > 0 && before.currentStatus !== input.status) {
+    await enqueueStatusChanged(unit.id, input.status, ts.toISOString());
+  }
+  return { id: row.id, duplicate: false, syncedLate, appliedToUnit: applied.count > 0, timestamp: ts };
 }
 
 // --- read side ----------------------------------------------------------------
@@ -117,47 +153,43 @@ export interface UnitStatusView {
   stale: boolean;
 }
 
-const cacheKey = (code: string) => `unit:status:${code}`;
+type CachedStatus = Omit<UnitStatusView, 'stale' | 'label'>;
+const cacheKey = (electionId: string, code: string) => `unit:status:${electionId}:${code}`;
 
-async function cacheUnitStatus(u: PollingUnit) {
-  await redis.set(
-    cacheKey(u.inecPuCode),
-    JSON.stringify({
-      inecPuCode: u.inecPuCode,
-      name: u.name,
-      status: u.currentStatus,
-      lastConfirmedAt: u.statusUpdatedAt?.toISOString() ?? null,
-      votingStartedAt: u.votingStartedAt?.toISOString() ?? null,
-    }),
-    'EX',
-    24 * 3600,
-  );
+async function refreshStatusCache(unitId: string, electionId: string) {
+  const u = await prisma.pollingUnit.findUniqueOrThrow({
+    where: { id: unitId },
+    include: { states: { where: { electionId } } },
+  });
+  const s = u.states[0];
+  const v: CachedStatus = {
+    inecPuCode: u.inecPuCode,
+    name: u.name,
+    status: s?.currentStatus ?? 'unknown',
+    lastConfirmedAt: s?.statusUpdatedAt?.toISOString() ?? null,
+    votingStartedAt: s?.votingStartedAt?.toISOString() ?? null,
+  };
+  await redis.set(cacheKey(electionId, u.inecPuCode), JSON.stringify(v), 'EX', 2 * 86400);
+  return v;
 }
 
-function toView(raw: Omit<UnitStatusView, 'stale' | 'label'>, now: Date, lang: 'en' | 'pcm' = 'pcm'): UnitStatusView {
+function toView(raw: CachedStatus, now: Date, lang: Language): UnitStatusView {
   const last = raw.lastConfirmedAt ? new Date(raw.lastConfirmedAt) : null;
   const stale = !last || now.getTime() - last.getTime() > env.STALE_STATUS_MINUTES * 60000;
   return { ...raw, label: STATUS_LABELS[raw.status][lang], stale };
 }
 
-/** Sub-100ms path for USSD: Redis first, Postgres on miss. */
-export async function getUnitStatus(inecPuCode: string, now = new Date(), lang: 'en' | 'pcm' = 'pcm'): Promise<UnitStatusView | null> {
-  const cached = await redis.get(cacheKey(inecPuCode));
-  if (cached) return toView(JSON.parse(cached), now, lang);
+/** Sub-100ms path for USSD: Redis first, Postgres on miss. Scoped to the active election. */
+export async function getUnitStatus(inecPuCode: string, now = new Date(), lang: Language = 'pcm'): Promise<UnitStatusView | null> {
+  const election = await activeElection();
+  if (election) {
+    const cached = await redis.get(cacheKey(election.id, inecPuCode));
+    if (cached) return toView(JSON.parse(cached), now, lang);
+  }
   const u = await prisma.pollingUnit.findUnique({ where: { inecPuCode } });
   if (!u) return null;
-  await cacheUnitStatus(u);
-  return toView(
-    {
-      inecPuCode: u.inecPuCode,
-      name: u.name,
-      status: u.currentStatus,
-      lastConfirmedAt: u.statusUpdatedAt?.toISOString() ?? null,
-      votingStartedAt: u.votingStartedAt?.toISOString() ?? null,
-    },
-    now,
-    lang,
-  );
+  if (!election) return toView({ inecPuCode, name: u.name, status: 'unknown', lastConfirmedAt: null, votingStartedAt: null }, now, lang);
+  return toView(await refreshStatusCache(u.id, election.id), now, lang);
 }
 
 export function describeStatus(v: UnitStatusView): string {
@@ -174,15 +206,30 @@ const TEMPLATE_FOR: Record<TapStatus, TemplateKey> = {
   problem: 'status_problem',
 };
 
-/** Buddies whose (active) Rider votes at this unit. */
-export async function buddiesForUnit(unitId: string) {
+export interface BuddyTarget {
+  buddyId: string;
+  riderName: string | null;
+}
+
+/** Buddies whose (active) Rider votes at each unit, in one query. */
+export async function buddiesForUnits(unitIds: string[]): Promise<Map<string, BuddyTarget[]>> {
+  const out = new Map<string, BuddyTarget[]>();
+  if (!unitIds.length) return out;
   const riders = await prisma.rider.findMany({
-    where: { unitId, dissolvedAt: null, buddyId: { not: null }, buddy: { active: true } },
-    select: { buddyId: true, name: true },
+    where: { unitId: { in: unitIds }, dissolvedAt: null, buddyId: { not: null }, buddy: { active: true } },
+    select: { unitId: true, buddyId: true, name: true },
+    orderBy: { createdAt: 'asc' },
   });
-  const byBuddy = new Map<string, string | null>();
-  for (const r of riders) if (!byBuddy.has(r.buddyId!)) byBuddy.set(r.buddyId!, r.name);
-  return [...byBuddy.entries()].map(([buddyId, riderName]) => ({ buddyId, riderName }));
+  for (const r of riders) {
+    const list = out.get(r.unitId!) ?? [];
+    if (!list.some((t) => t.buddyId === r.buddyId)) list.push({ buddyId: r.buddyId!, riderName: r.name });
+    out.set(r.unitId!, list);
+  }
+  return out;
+}
+
+export async function buddiesForUnit(unitId: string) {
+  return (await buddiesForUnits([unitId])).get(unitId) ?? [];
 }
 
 export async function fanOutStatusChange(unitId: string, status: TapStatus, timestamp: Date) {

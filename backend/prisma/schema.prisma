@@ -74,6 +74,13 @@ enum Channel {
   web
 }
 
+enum EscalationKind {
+  /// no "voting started" tap by the threshold time
+  no_start
+  /// a reporter tapped "Problem dey"
+  problem
+}
+
 enum NudgeState {
   queued
   sent
@@ -127,100 +134,124 @@ model Election {
   escalationOverrides   Json      @default("{}")
   pvcCollectionDeadline DateTime?
   isActive              Boolean   @default(false)
+  activatedAt           DateTime?
   createdAt             DateTime  @default(now())
 
-  escalations EscalationLog[]
-  reportCards WardReportCard[]
-  wardResults WardResult[]
+  escalations  EscalationLog[]
+  reportCards  WardReportCard[]
+  wardResults  WardResult[]
   unitStatuses UnitStatus[]
+  unitStates   UnitElectionState[]
 }
 
 model Ward {
-  id                   String    @id @default(cuid())
-  inecWardCode         String    @unique
+  id                   String   @id @default(cuid())
+  inecWardCode         String   @unique
   name                 String
   lga                  String
   state                String
-  registeredVoters     Int       @default(0)
+  registeredVoters     Int      @default(0)
   /// Estimated PVCs collected (aggregate). Buddy confirmations increment it.
-  pvcCollectedEst      Int       @default(0)
-  pvcCoveragePct       Float     @default(0)
-  historicalTurnoutPct Float     @default(0)
-  relocatedUnitCount   Int       @default(0)
+  pvcCollectedEst      Int      @default(0)
+  pvcCoveragePct       Float    @default(0)
+  historicalTurnoutPct Float    @default(0)
+  relocatedUnitCount   Int      @default(0)
   /// Public contact for the INEC ward/LGA office (shown in Buddy risk briefings)
   inecOfficePhone      String?
-  readinessScore       Float     @default(0)
+  readinessScore       Float    @default(0)
   /// Mean risk score across the ward's units (Phase 2 overlay)
   riskScore            Float?
   /// GeoJSON geometry of the ward boundary, if loaded
   boundary             Json?
-  updatedAt            DateTime  @updatedAt
+  updatedAt            DateTime @updatedAt
 
-  units          PollingUnit[]
-  buddies        Buddy[]
-  riders         Rider[]
-  reportCards    WardReportCard[]
-  results        WardResult[]
-  observers      ObserverContact[]
-  volunteers     Volunteer[]
-  disbursements  FundDisbursement[]
+  units         PollingUnit[]
+  buddies       Buddy[]
+  riders        Rider[]
+  reportCards   WardReportCard[]
+  results       WardResult[]
+  observers     ObserverContact[]
+  volunteers    Volunteer[]
+  disbursements FundDisbursement[]
 
   @@index([state, lga])
 }
 
 model PollingUnit {
-  id              String          @id @default(cuid())
-  inecPuCode      String          @unique
-  wardId          String
-  name            String
-  address         String?
-  lat             Float?
-  lng             Float?
+  id                    String  @id @default(cuid())
+  inecPuCode            String  @unique
+  /// inecPuCode with separators removed, for USSD keypad lookups
+  puDigits              String  @default("")
+  wardId                String
+  name                  String
+  address               String?
+  lat                   Float?
+  lng                   Float?
   /// Distance to INEC collation centre in km (computed from coordinates)
   distanceToCollationKm Float?
 
   // --- risk model inputs (historical, INEC / CSO sourced) ---
-  histLateOpeningRate Float       @default(0) // 0..1
-  bvasFailuresPrior   Int         @default(0)
-  floodedPrior        Boolean     @default(false)
-  insecurityLevel     Float       @default(0) // 0..1 from CSO / open-source reports
-  floodRiskForecast   Float       @default(0) // 0..1 from weather job
-  relocated           Boolean     @default(false)
+  histLateOpeningRate Float   @default(0) // 0..1
+  bvasFailuresPrior   Int     @default(0)
+  floodedPrior        Boolean @default(false)
+  insecurityLevel     Float   @default(0) // 0..1 from CSO / open-source reports
+  floodRiskForecast   Float   @default(0) // 0..1 from weather job
+  relocated           Boolean @default(false)
   relocationNotice    String?
 
-  riskScore       Float?
-  riskFactors     Json?
-  riskComputedAt  DateTime?
+  riskScore      Float?
+  riskFactors    Json?
+  riskComputedAt DateTime?
 
-  currentStatus     UnitStatusValue @default(unknown)
-  statusUpdatedAt   DateTime?
-  votingStartedAt   DateTime?
-
-  ward          Ward          @relation(fields: [wardId], references: [id])
-  buddies       Buddy[]
-  riders        Rider[]
-  statuses      UnitStatus[]
-  reporters     FieldReporter[]
-  escalations   EscalationLog[]
-  nudges        Nudge[]
+  ward        Ward                @relation(fields: [wardId], references: [id])
+  buddies     Buddy[]
+  riders      Rider[]
+  statuses    UnitStatus[]
+  reporters   FieldReporter[]
+  escalations EscalationLog[]
+  nudges      Nudge[]
+  states      UnitElectionState[]
 
   @@index([wardId])
+  @@index([puDigits])
+}
+
+/// Live election-day state of a polling unit. One row per (unit, election),
+/// so a rehearsal or a past election never leaks into the next one.
+model UnitElectionState {
+  id              String          @id @default(cuid())
+  unitId          String
+  electionId      String
+  currentStatus   UnitStatusValue @default(unknown)
+  /// submission time of the tap that set currentStatus
+  statusUpdatedAt DateTime?
+  /// earliest "voting started" submission time
+  votingStartedAt DateTime?
+  lastProblemAt   DateTime?
+
+  unit     PollingUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  election Election    @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, electionId])
+  @@index([electionId, votingStartedAt])
 }
 
 model Buddy {
-  id            String         @id @default(cuid())
-  phoneHash     String         @unique
+  id            String        @id @default(cuid())
+  phoneHash     String        @unique
   phoneEnc      String
   name          String
   wardId        String
   unitId        String?
-  languagePref  Language       @default(en)
-  literacyLevel LiteracyLevel  @default(standard)
-  availability  Availability   @default(anytime)
-  pvcConfirmed  Boolean        @default(false)
+  languagePref  Language      @default(en)
+  literacyLevel LiteracyLevel @default(standard)
+  availability  Availability  @default(anytime)
+  pvcConfirmed  Boolean       @default(false)
   consentAt     DateTime
-  registeredAt  DateTime       @default(now())
-  active        Boolean        @default(true)
+  /// last inbound WhatsApp message: free-form messages are only allowed within 24h of it
+  lastInboundAt DateTime?
+  registeredAt  DateTime      @default(now())
+  active        Boolean       @default(true)
 
   ward   Ward         @relation(fields: [wardId], references: [id])
   unit   PollingUnit? @relation(fields: [unitId], references: [id])
@@ -243,6 +274,8 @@ model Rider {
   availability  Availability @default(anytime)
   /// When true the Rider came in without a Buddy and is waiting to be matched
   awaitingMatch Boolean      @default(false)
+  /// short code the Rider can use (USSD / coordinator) to end the pairing themselves
+  releaseCode   String?      @unique
   createdAt     DateTime     @default(now())
   dissolvedAt   DateTime?
 
@@ -273,107 +306,125 @@ model ChecklistItem {
 }
 
 model FieldReporter {
-  id        String       @id @default(cuid())
-  phoneHash String       @unique
-  phoneEnc  String
-  name      String?
-  role      ReporterRole
-  unitId    String
-  verified  Boolean      @default(false)
-  pinHash   String
-  createdAt DateTime     @default(now())
+  id          String       @id @default(cuid())
+  phoneHash   String       @unique
+  phoneEnc    String
+  name        String?
+  role        ReporterRole
+  unitId      String
+  verified    Boolean      @default(false)
+  pinHash     String
+  /// consecutive wrong PINs; the account locks at 10 until staff reset the PIN
+  pinFailures Int          @default(0)
+  lockedAt    DateTime?
+  createdAt   DateTime     @default(now())
 
   unit     PollingUnit  @relation(fields: [unitId], references: [id])
   statuses UnitStatus[]
+
+  @@index([unitId])
 }
 
 model UnitStatus {
-  id          String          @id @default(cuid())
-  unitId      String
-  reporterId  String
-  electionId  String?
-  status      UnitStatusValue
+  id         String          @id @default(cuid())
+  unitId     String
+  reporterId String
+  electionId String?
+  status     UnitStatusValue
   /// time of the tap on the reporter's device (what we display)
-  timestamp   DateTime
-  receivedAt  DateTime        @default(now())
-  lat         Float?
-  lng         Float?
-  syncedLate  Boolean         @default(false)
-  channel     Channel
+  timestamp  DateTime
+  receivedAt DateTime        @default(now())
+  lat        Float?
+  lng        Float?
+  syncedLate Boolean         @default(false)
+  channel    Channel
   /// client-generated id so offline queue replays are idempotent
-  clientId    String?         @unique
+  clientId   String?         @unique
 
   unit     PollingUnit   @relation(fields: [unitId], references: [id])
   reporter FieldReporter @relation(fields: [reporterId], references: [id])
   election Election?     @relation(fields: [electionId], references: [id])
 
   @@index([unitId, timestamp])
+  @@index([electionId])
 }
 
 model Nudge {
-  id           String       @id @default(cuid())
-  buddyId      String
-  unitId       String?
-  trigger      NudgeTrigger
-  content      String
-  language     Language
-  channel      Channel
-  state        NudgeState   @default(queued)
+  id            String       @id @default(cuid())
+  buddyId       String
+  unitId        String?
+  trigger       NudgeTrigger
+  content       String
+  language      Language
+  channel       Channel
+  state         NudgeState   @default(queued)
   /// "gemini" | "groq" | "template"
-  generatedBy  String       @default("template")
-  providerMsgId String?     @unique
-  error        String?
-  createdAt    DateTime     @default(now())
-  sentAt       DateTime?
-  deliveredAt  DateTime?
-  readAt       DateTime?
+  generatedBy   String       @default("template")
+  /// Meta template used (sent outside the 24h customer-service window)
+  templateName  String?
+  providerMsgId String?      @unique
+  error         String?
+  createdAt     DateTime     @default(now())
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  readAt        DateTime?
 
   buddy Buddy        @relation(fields: [buddyId], references: [id], onDelete: Cascade)
   unit  PollingUnit? @relation(fields: [unitId], references: [id])
 
   @@index([buddyId, createdAt])
+  @@index([state])
 }
 
 model ObserverContact {
-  id           String   @id @default(cuid())
+  id           String  @id @default(cuid())
   /// null => receives alerts for every ward (e.g. national CSO desk)
   wardId       String?
   organisation String
-  kind         String   // "inec" | "cso"
+  kind         String // "inec" | "cso"
   name         String?
   phoneEnc     String?
   email        String?
-  active       Boolean  @default(true)
+  active       Boolean @default(true)
 
   ward Ward? @relation(fields: [wardId], references: [id])
 }
 
 model EscalationLog {
-  id             String    @id @default(cuid())
+  id             String          @id @default(cuid())
   unitId         String
   electionId     String
-  triggeredAt    DateTime  @default(now())
+  kind           EscalationKind  @default(no_start)
+  /// "no_start:<unitId>" or "problem:<unitId>:<hour>" - the atomic claim
+  dedupKey       String
+  triggeredAt    DateTime        @default(now())
   thresholdTime  DateTime
   lastStatus     UnitStatusValue
+  /// per recipient+channel delivery outcome; failed ones are retried
   recipients     Json
-  acknowledged   Boolean   @default(false)
+  /// set once every recipient has been reached
+  notifiedAt     DateTime?
+  attempts       Int             @default(0)
+  lastError      String?
+  acknowledged   Boolean         @default(false)
   acknowledgedBy String?
   acknowledgedAt DateTime?
 
   unit     PollingUnit @relation(fields: [unitId], references: [id])
   election Election    @relation(fields: [electionId], references: [id])
 
-  @@unique([unitId, electionId])
+  @@unique([electionId, dedupKey])
+  @@index([electionId, notifiedAt])
 }
 
 model WardResult {
-  id          String   @id @default(cuid())
-  wardId      String
-  electionId  String
-  votesCast   Int
-  registered  Int
-  source      String   @default("INEC official results")
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  wardId     String
+  electionId String
+  votesCast  Int
+  registered Int
+  source     String   @default("INEC official results")
+  createdAt  DateTime @default(now())
 
   ward     Ward     @relation(fields: [wardId], references: [id])
   election Election @relation(fields: [electionId], references: [id])
@@ -382,21 +433,23 @@ model WardResult {
 }
 
 model WardReportCard {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   wardId            String
   electionId        String
   readinessScore    Float
   avgOpeningMinutes Float?
-  unitsOpened       Int      @default(0)
-  unitsTotal        Int      @default(0)
-  escalations       Int      @default(0)
+  unitsOpened       Int       @default(0)
+  unitsTotal        Int       @default(0)
+  escalations       Int       @default(0)
   turnoutPct        Float?
   score             Float
   band              String
   /// readiness band when the card was first computed (Last Mile Fund: red -> green)
   baselineBand      String?
+  baselineScore     Float?
+  baselineAt        DateTime?
   lgaRank           Int?
-  lastComputedAt    DateTime @default(now())
+  lastComputedAt    DateTime  @default(now())
 
   ward     Ward     @relation(fields: [wardId], references: [id])
   election Election @relation(fields: [electionId], references: [id])
@@ -405,16 +458,16 @@ model WardReportCard {
 }
 
 model Volunteer {
-  id          String       @id @default(cuid())
-  phoneHash   String       @unique
-  phoneEnc    String
-  name        String
-  wardId      String
-  assistTypes AssistType[]
-  trained     Boolean      @default(false)
-  isCoordinator Boolean    @default(false)
-  active      Boolean      @default(true)
-  createdAt   DateTime     @default(now())
+  id            String       @id @default(cuid())
+  phoneHash     String       @unique
+  phoneEnc      String
+  name          String
+  wardId        String
+  assistTypes   AssistType[]
+  trained       Boolean      @default(false)
+  isCoordinator Boolean      @default(false)
+  active        Boolean      @default(true)
+  createdAt     DateTime     @default(now())
 
   ward    Ward            @relation(fields: [wardId], references: [id])
   assists AssistRequest[]
@@ -431,32 +484,34 @@ model AssistRequest {
   status      AssistRequestStatus @default(open)
   createdAt   DateTime            @default(now())
   matchedAt   DateTime?
+  notifiedAt  DateTime?
 
   rider     Rider      @relation(fields: [riderId], references: [id], onDelete: Cascade)
   volunteer Volunteer? @relation(fields: [volunteerId], references: [id])
 }
 
 model StaffUser {
-  id           String    @id @default(cuid())
-  phoneHash    String    @unique
-  name         String
-  organisation String?
-  role         StaffRole
-  active       Boolean   @default(true)
-  createdAt    DateTime  @default(now())
+  id            String    @id @default(cuid())
+  phoneHash     String    @unique
+  name          String
+  organisation  String?
+  role          StaffRole
+  active        Boolean   @default(true)
+  deactivatedAt DateTime?
+  createdAt     DateTime  @default(now())
 }
 
 model MediaAsset {
-  id        String    @id @default(cuid())
-  kind      MediaKind
+  id         String    @id @default(cuid())
+  kind       MediaKind
   /// pvc_collection | find_unit | what_to_bring | queue | rights
-  topic     String
-  language  Language?
-  title     String
-  url       String
-  durationS Int?
+  topic      String
+  language   Language?
+  title      String
+  url        String
+  durationS  Int?
   reviewedBy String?
-  createdAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
 
   @@index([topic, language])
 }
@@ -469,25 +524,25 @@ model Sponsor {
 }
 
 model FundContribution {
-  id         String   @id @default(cuid())
-  sponsorId  String
-  amountNgn  Int
-  note       String?
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  sponsorId String
+  amountNgn Int
+  note      String?
+  createdAt DateTime @default(now())
 
   sponsor Sponsor @relation(fields: [sponsorId], references: [id])
 }
 
 model FundDisbursement {
-  id               String   @id @default(cuid())
-  wardId           String
-  electionId       String?
-  amountNgn        Int
-  purpose          String
-  fromBand         String
-  toBand           String
-  verifiedBy       String
-  createdAt        DateTime @default(now())
+  id         String   @id @default(cuid())
+  wardId     String
+  electionId String?
+  amountNgn  Int
+  purpose    String
+  fromBand   String
+  toBand     String
+  verifiedBy String
+  createdAt  DateTime @default(now())
 
   ward Ward @relation(fields: [wardId], references: [id])
 }

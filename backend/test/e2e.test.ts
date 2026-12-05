@@ -3,7 +3,7 @@
  * Redis. Queue jobs are drained by calling the worker's service functions.
  */
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 import { redis } from '../src/lib/redis.js';
@@ -121,8 +121,8 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
     expect(raw.pvcCollectedEst).toBe(Math.round(ward.registeredVoters * 0.61) + 1);
     const after = (await request(app).get(`/v1/gapmap/wards/${STORY_WARD}`)).body;
     expect(after.readinessScore).toBeGreaterThanOrEqual(before.readinessScore);
-    const item = (await request(app).get('/v1/buddies/me/riders').set('Authorization', `Bearer ${emeka}`)).body[0].checklist[0];
-    expect(item.status).toBe('done');
+    const items = (await request(app).get('/v1/buddies/me/riders').set('Authorization', `Bearer ${emeka}`)).body[0].checklist;
+    expect(items.find((i: { key: string }) => i.key === 'pvc_status').status).toBe('done');
   });
 
   it("another Buddy cannot touch Emeka's Rider", async () => {
@@ -176,12 +176,16 @@ describe('Scene 3: election morning, nothing has started', () => {
 
     expect(await runEscalationCheck(election, atLocalTime(election.date, '09:59'))).toHaveLength(0);
     const logs = await runEscalationCheck(election, atLocalTime(election.date, '10:01'));
-    expect(logs).toHaveLength(50);
+    // only units with a verified reporter escalate: silence elsewhere means "no data", not "not started"
+    expect(logs).toHaveLength(1);
     expect(await runEscalationCheck(election, atLocalTime(election.date, '10:02'))).toHaveLength(0);
     const log = await prisma.escalationLog.findFirstOrThrow({ where: { unit: { inecPuCode: STORY_UNIT } } });
     const recipients = log.recipients as { organisation: string; ok: boolean }[];
     expect(recipients.map((r) => r.organisation).sort()).toEqual(['INEC Ward Desk (demo)', 'Partner CSO Situation Room (demo)']);
-    expect((await request(app).get(`/v1/escalations?wardCode=${STORY_WARD}`).expect(200)).body).toHaveLength(5);
+    expect(log.notifiedAt).not.toBeNull();
+    const esc = (await request(app).get(`/v1/escalations?wardCode=${STORY_WARD}`).expect(200)).body;
+    expect(esc).toHaveLength(1);
+    expect(esc[0].kind).toBe('no_start');
     await drainNudges();
   });
 
@@ -197,16 +201,23 @@ describe('Scene 3: election morning, nothing has started', () => {
 describe('Scene 4: Corporal Bello taps the tracker (USSD + web + offline)', () => {
   const bello = { sessionId: 's1', phoneNumber: '+2348051234567' };
 
+  // Taps are only accepted on election day, so this scene runs at 09:30 Lagos time on 2027-02-20.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(atLocalTime('2027-02-20', '09:30'));
+  });
+  afterAll(() => vi.useRealTimers());
+
   it('USSD menus', async () => {
     expect(await handleUssd({ ...bello, text: '' })).toMatch(/^CON Welcome to Waka Go/);
     expect(await handleUssd({ ...bello, text: '6' })).toBe('CON Enter your PIN:');
     expect(await handleUssd({ ...bello, text: '6*9999' })).toBe('END Wrong PIN.');
-    expect(await handleUssd({ ...bello, text: '6*1234' })).toMatch(/1\. Materials don land/);
-    expect(await handleUssd({ ...bello, text: '6*1234*1' })).toMatch(/^CON Confirm "Materials don land"/);
-    expect(await handleUssd({ ...bello, text: '6*1234*1*2' })).toMatch(/^END Cancelled/);
-    expect(await handleUssd({ ...bello, text: '6*1234*1*1' })).toMatch(/^END Recorded: Materials don land/);
+    expect(await handleUssd({ ...bello, text: '6*123456' })).toMatch(/1\. Materials don land/);
+    expect(await handleUssd({ ...bello, text: '6*123456*1' })).toMatch(/^CON Confirm "Materials don land"/);
+    expect(await handleUssd({ ...bello, text: '6*123456*1*2' })).toMatch(/^END Cancelled/);
+    expect(await handleUssd({ ...bello, text: '6*123456*1*1' })).toMatch(/^END Recorded: Materials don land/);
     // AT retrying the same final step must not double-count
-    await handleUssd({ ...bello, text: '6*1234*1*1' });
+    await handleUssd({ ...bello, text: '6*123456*1*1' });
     expect(await prisma.unitStatus.count({ where: { unit: { inecPuCode: STORY_UNIT } } })).toBe(1);
     expect(await handleUssd({ sessionId: 's2', phoneNumber: '+2348099999999', text: '6' })).toMatch(/not registered/);
 
@@ -286,7 +297,7 @@ describe('Scene 6: Ward Report Card', () => {
     const r = await request(app).get(`/v1/reports/wards/${STORY_WARD}`).expect(200);
     expect(r.body.current.turnoutPct).toBe(61);
     expect(r.body.current.unitsOpened).toBe(1);
-    expect(r.body.current.escalations).toBe(5);
+    expect(r.body.current.escalations).toBe(1);
     expect(r.body.lgaRanking).toHaveLength(5);
     expect(r.body.history).toHaveLength(2);
     const svg = await request(app).get(`/v1/reports/wards/${STORY_WARD}/card.svg`).expect(200);
@@ -299,7 +310,10 @@ describe('Scene 6: Ward Report Card', () => {
     const r = await request(app).get('/v1/admin/dashboard').set('Authorization', `Bearer ${admin}`).expect(200);
     expect(r.body.metrics.buddyRiderPairs.value).toBe(2);
     expect(r.body.metrics.pvcConfirmationRate.value).toBe(50);
-    expect(r.body.metrics.unitsWithTrackerTap.value).toBe(2);
+    // measured over covered units (a reporter or a tap), not all 50 units
+    expect(r.body.metrics.unitsWithTrackerTap.value).toBe(100);
+    expect(r.body.totals.unitsCovered).toBe(1);
+    expect(r.body.escalationsUndelivered).toBe(0);
     expect(r.body.metrics.wardsWithReportCard.value).toBe(100);
   });
 });
@@ -308,7 +322,8 @@ describe('admin data management', () => {
   it('onboards a reporter and returns the PIN exactly once', async () => {
     const r = await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${admin}`)
       .send({ phone: '08077770000', role: 'observer', unitCode: '04-18-01-001' }).expect(201);
-    expect(r.body.pin).toMatch(/^\d{4}$/);
+    expect(r.body.pin).toMatch(/^\d{6}$/);
+    expect(r.body.verified).toBe(false); // must be verified by INEC, a CSO or an admin
     const list = await request(app).get('/v1/admin/reporters?unitCode=04-18-01-001').set('Authorization', `Bearer ${admin}`).expect(200);
     expect(JSON.stringify(list.body)).not.toContain(r.body.pin);
   });
@@ -336,5 +351,88 @@ describe('admin data management', () => {
     const t = (await login('08062223333')).token;
     await request(app).delete('/v1/buddies/me').set('Authorization', `Bearer ${t}`).expect(204);
     expect(await prisma.buddy.count({ where: { name: 'Ngozi' } })).toBe(0);
+  });
+});
+
+describe('hardening', () => {
+  it("Africa's Talking callbacks need the secret path token", async () => {
+    const { env } = await import('../src/config/env.js');
+    const saved = env.AT_WEBHOOK_TOKEN;
+    env.AT_WEBHOOK_TOKEN = 'a'.repeat(32);
+    try {
+      await request(app).post('/webhooks/at/wrong-token/ussd').type('form').send({ sessionId: 'x', phoneNumber: '+2348031234567', text: '' }).expect(403);
+      const ok = await request(app).post(`/webhooks/at/${'a'.repeat(32)}/ussd`).type('form').send({ sessionId: 'x', phoneNumber: '+2348031234567', text: '' }).expect(200);
+      expect(ok.text).toMatch(/^CON Welcome to Waka Go/);
+    } finally {
+      env.AT_WEBHOOK_TOKEN = saved;
+    }
+  });
+
+  it('taps outside election day are refused', async () => {
+    const tok = (await login('08051234567', 'reporter')).token;
+    const r = await request(app).post('/v1/tracker/taps').set('Authorization', `Bearer ${tok}`).send({ status: 'problem', clientId: 'off-day-1' }).expect(400);
+    expect(r.body.error.message ?? JSON.stringify(r.body)).toMatch(/election day/);
+  });
+
+  it('wrong PINs pause the phone, then lock the account until a coordinator resets it', async () => {
+    const { hashPhone } = await import('../src/lib/crypto.js');
+    const created = await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${admin}`)
+      .send({ phone: '08077771111', role: 'corps', unitCode: '04-18-01-002', verified: true }).expect(201);
+    const s = { sessionId: 'pin', phoneNumber: '+2348077771111' };
+    for (let i = 0; i < 5; i++) expect(await handleUssd({ ...s, text: '6*000000' })).toBe('END Wrong PIN.');
+    expect(await handleUssd({ ...s, text: `6*${created.body.pin}` })).toMatch(/Try again in 15 minutes/); // paused even with the right PIN
+    await redis.del(`ussd:pinfail:${hashPhone('08077771111')}`); // the 15-minute window passes
+    for (let i = 0; i < 4; i++) await handleUssd({ ...s, text: '6*000000' });
+    expect(await handleUssd({ ...s, text: '6*000000' })).toMatch(/Account locked/);
+    await redis.del(`ussd:pinfail:${hashPhone('08077771111')}`);
+    expect(await handleUssd({ ...s, text: `6*${created.body.pin}` })).toMatch(/Account locked/);
+
+    const reset = await request(app).patch(`/v1/admin/reporters/${created.body.id}`).set('Authorization', `Bearer ${admin}`).send({ resetPin: true }).expect(200);
+    expect(reset.body.locked).toBe(false);
+    expect(await handleUssd({ ...s, text: `6*${reset.body.pin}` })).toMatch(/^CON/);
+  });
+
+  it('only INEC, CSO or admin staff can verify reporters', async () => {
+    const coord = await prisma.staffUser.create({ data: { phoneHash: (await import('../src/lib/crypto.js')).hashPhone('08000000003'), name: 'Coord', organisation: 'x', role: 'coordinator' } });
+    const tok = (await login('08000000003', 'staff')).token;
+    await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${tok}`)
+      .send({ phone: '08077772222', role: 'observer', unitCode: '04-18-01-003', verified: true }).expect(403);
+    await prisma.staffUser.delete({ where: { id: coord.id } });
+  });
+
+  it('deactivating staff revokes their token on the next request', async () => {
+    const cso = (await login('08000000002', 'staff')).token;
+    await request(app).get('/v1/admin/dashboard').set('Authorization', `Bearer ${cso}`).expect(200);
+    const staff = await prisma.staffUser.findFirstOrThrow({ where: { role: 'cso' } });
+    await request(app).patch(`/v1/admin/staff/${staff.id}`).set('Authorization', `Bearer ${admin}`).send({ active: false }).expect(200);
+    const r = await request(app).get('/v1/admin/dashboard').set('Authorization', `Bearer ${cso}`);
+    expect([401, 403]).toContain(r.status);
+    await request(app).patch(`/v1/admin/staff/${staff.id}`).set('Authorization', `Bearer ${admin}`).send({ active: true }).expect(200);
+  });
+
+  it('a nudge with the same dedup key is sent once', async () => {
+    const buddy = await prisma.buddy.findFirstOrThrow({ where: { name: 'Emeka' } });
+    const job = { buddyId: buddy.id, trigger: 'status_update', templateKey: 'status_voting_started', facts: {}, dedupKey: `test:${Date.now()}` } as unknown as DeliverJob;
+    const [a, b] = await Promise.all([deliverNudge(job), deliverNudge(job)]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+  });
+
+  it('concurrent SMS fallbacks for one nudge send one SMS', async () => {
+    const n = await prisma.nudge.findFirstOrThrow({ where: { channel: 'whatsapp', state: 'sent' } });
+    const before = await prisma.nudge.count({ where: { channel: 'sms' } });
+    const results = await Promise.all([sendSmsFallback(n.id), sendSmsFallback(n.id), sendSmsFallback(n.id)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await prisma.nudge.count({ where: { channel: 'sms' } })).toBe(before + 1);
+  });
+
+  it('a Rider can end the pairing with their release code by USSD', async () => {
+    const s = { sessionId: 'rel', phoneNumber: '+2348090000000' };
+    const { id } = await prisma.rider.findUniqueOrThrow({ where: { releaseCode: 'CHIOMA' } });
+    expect(await handleUssd({ ...s, text: '7*NOPE00' })).toMatch(/Code not found/);
+    expect(await handleUssd({ ...s, text: '7*chioma' })).toMatch(/no longer paired/);
+    const rider = await prisma.rider.findUniqueOrThrow({ where: { id } });
+    expect(rider.dissolvedAt).not.toBeNull();
+    expect(rider.name).toBeNull();
+    expect(rider.buddyId).toBeNull();
   });
 });

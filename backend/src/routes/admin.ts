@@ -4,18 +4,19 @@
  */
 import { Router } from 'express';
 import { z } from 'zod';
-import { principalOf, requireStaff } from '../lib/auth.js';
+import { forgetStaff, principalOf, requireStaff } from '../lib/auth.js';
+import { getLlmHealth } from '../lib/llmHealth.js';
 import { encryptPhone, hashPhone, hashPin, randomDigits } from '../lib/crypto.js';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { body, query } from '../lib/validate.js';
 import { queue } from '../queues/index.js';
-import { createUnmatchedRider } from '../services/buddy.js';
+import { createUnmatchedRider, dissolveByReleaseCode, rematchWaitingRiders } from '../services/buddy.js';
 import { acknowledgeEscalation, runEscalationCheck } from '../services/escalation.js';
-import { requireActiveElection } from '../services/elections.js';
+import { activateElection, requireActiveElection } from '../services/elections.js';
 import { computeAllCards } from '../services/reportCard.js';
 import { scoreAllUnits, sendRiskBriefings } from '../services/risk.js';
-import { readinessBand } from '../services/scoring.js';
+import { puDigits } from '../services/ussd.js';
 import { recomputeWardReadiness } from '../services/wards.js';
 
 export const adminRouter = Router();
@@ -36,17 +37,19 @@ function phoneFields(phone: string) {
 // ---- Dashboard: pilot success metrics (Build Doc §13) -------------------------------
 adminRouter.get('/dashboard', async (_req, res) => {
   const election = await prisma.election.findFirst({ where: { isActive: true } });
-  const [buddies, riders, ridersConfirmed, unitsTotal, unitsWithTap, nudgesSent, nudgesDelivered, assistMatched, escalations, wards, cards] =
+  const eid = election?.id ?? '__none__';
+  const [buddies, riders, ridersConfirmed, unitsTotal, unitsCovered, unitsWithTap, nudgesSent, nudgesDelivered, assistMatched, escalations, wards, cards] =
     await Promise.all([
       prisma.buddy.count({ where: { active: true } }),
       prisma.rider.count({ where: { dissolvedAt: null, buddyId: { not: null } } }),
       prisma.rider.count({ where: { dissolvedAt: null, buddyId: { not: null }, pvcStatus: 'confirmed' } }),
       prisma.pollingUnit.count(),
-      prisma.pollingUnit.count({ where: { statusUpdatedAt: { not: null } } }),
+      prisma.pollingUnit.count({ where: { reporters: { some: { verified: true } } } }),
+      prisma.unitElectionState.count({ where: { electionId: eid, statusUpdatedAt: { not: null } } }),
       prisma.nudge.count({ where: { state: { in: ['sent', 'delivered', 'read', 'fell_back', 'failed'] } } }),
       prisma.nudge.count({ where: { state: { in: ['delivered', 'read'] } } }),
       prisma.assistRequest.count({ where: { status: { in: ['matched', 'completed'] } } }),
-      election ? prisma.escalationLog.count({ where: { electionId: election.id } }) : 0,
+      prisma.escalationLog.count({ where: { electionId: eid, kind: 'no_start' } }),
       prisma.ward.count(),
       election ? prisma.wardReportCard.count({ where: { electionId: election.id } }) : 0,
     ]);
@@ -58,13 +61,16 @@ adminRouter.get('/dashboard', async (_req, res) => {
     metrics: {
       buddyRiderPairs: { value: riders, target: 200 },
       pvcConfirmationRate: { value: pct(ridersConfirmed, riders), target: 70, unit: '%' },
-      unitsWithTrackerTap: { value: pct(unitsWithTap, unitsTotal), target: 80, unit: '%' },
+      // pilot target is measured over units with a verified reporter
+      unitsWithTrackerTap: { value: pct(unitsWithTap, unitsCovered), target: 80, unit: '%' },
       nudgeDeliveryRate: { value: pct(nudgesDelivered, logicalSent), target: 90, unit: '%' },
       assistConfirmed: { value: assistMatched, target: 20 },
       escalationsSent: { value: escalations },
       wardsWithReportCard: { value: pct(cards, wards), target: 100, unit: '%' },
     },
-    totals: { buddies, riders, unitsTotal, wards },
+    totals: { buddies, riders, unitsTotal, unitsCovered, wards },
+    escalationsUndelivered: await prisma.escalationLog.count({ where: { electionId: eid, notifiedAt: null } }),
+    llm: await getLlmHealth(),
   });
 });
 
@@ -96,9 +102,8 @@ adminRouter.patch('/elections/:id', requireStaff('admin', 'inec'), async (req, r
 });
 
 adminRouter.post('/elections/:id/activate', requireStaff('admin'), async (req, res) => {
-  const id = String(req.params.id);
-  await prisma.$transaction([prisma.election.updateMany({ data: { isActive: false } }), prisma.election.update({ where: { id }, data: { isActive: true } })]);
-  res.json({ activated: id });
+  const e = await activateElection(String(req.params.id));
+  res.json({ activated: e.id, activatedAt: e.activatedAt });
 });
 
 // ---- INEC open data import (wards, units, boundaries) ---------------------------------------
@@ -147,7 +152,7 @@ adminRouter.post('/import/units', requireStaff('admin', 'inec'), async (req, res
   const missing = codes.filter((c) => !wardId.has(c));
   if (missing.length) throw badRequest('Unknown ward codes', missing);
   for (const { inecWardCode, ...u } of units) {
-    const data = { ...u, wardId: wardId.get(inecWardCode)! };
+    const data = { ...u, puDigits: puDigits(u.inecPuCode), wardId: wardId.get(inecWardCode)! };
     await prisma.pollingUnit.upsert({ where: { inecPuCode: u.inecPuCode }, create: data, update: data });
   }
   for (const id of wardId.values()) await recomputeWardReadiness(id);
@@ -178,25 +183,39 @@ adminRouter.post('/wards/:code/results', requireStaff('admin', 'inec'), async (r
 adminRouter.get('/reporters', async (req, res) => {
   const { unitCode } = query(req, z.object({ unitCode: z.string().optional() }));
   const rs = await prisma.fieldReporter.findMany({ where: unitCode ? { unit: { inecPuCode: unitCode } } : {}, include: { unit: true }, orderBy: { createdAt: 'desc' } });
-  res.json(rs.map((r) => ({ id: r.id, name: r.name, role: r.role, verified: r.verified, unit: { code: r.unit.inecPuCode, name: r.unit.name } })));
+  res.json(rs.map((r) => ({ id: r.id, name: r.name, role: r.role, verified: r.verified, locked: !!r.lockedAt, unit: { code: r.unit.inecPuCode, name: r.unit.name } })));
 });
 
-/** Onboard a corps member / observer / ad-hoc staff. The USSD PIN is returned ONCE. */
+const REPORTER_PIN_LENGTH = 6;
+/** Only INEC, CSO and admin can vouch for a reporter (a fake tap can suppress an escalation). */
+const VERIFIERS = ['admin', 'inec', 'cso'];
+
+/**
+ * Onboard a corps member / observer / ad-hoc staff. Unverified by default:
+ * taps are refused until INEC, a CSO or an admin verifies the reporter.
+ * The 6-digit USSD PIN is returned ONCE.
+ */
 adminRouter.post('/reporters', requireStaff('admin', 'inec', 'cso', 'coordinator'), async (req, res) => {
-  const i = body(req, z.object({ phone: phoneField, name: z.string().optional(), role: z.enum(['corps', 'observer', 'adhoc', 'volunteer']), unitCode: z.string(), verified: z.boolean().default(true) }));
+  const p = principalOf(req, 'staff');
+  const i = body(req, z.object({ phone: phoneField, name: z.string().optional(), role: z.enum(['corps', 'observer', 'adhoc', 'volunteer']), unitCode: z.string(), verified: z.boolean().default(false) }));
+  if (i.verified && !VERIFIERS.includes(p.role)) throw forbidden('Only INEC, CSO or admin staff can verify reporters');
   const unit = await prisma.pollingUnit.findUnique({ where: { inecPuCode: i.unitCode } });
   if (!unit) throw badRequest('Unknown unit code');
   const pf = phoneFields(i.phone);
   if (await prisma.fieldReporter.findUnique({ where: { phoneHash: pf.phoneHash } })) throw conflict('Reporter already registered');
-  const pin = randomDigits(4);
+  const pin = randomDigits(REPORTER_PIN_LENGTH);
   const r = await prisma.fieldReporter.create({ data: { ...pf, name: i.name, role: i.role, unitId: unit.id, verified: i.verified, pinHash: hashPin(pin) } });
-  res.status(201).json({ id: r.id, pin, note: 'Share this PIN with the reporter privately. It is not stored in plain text and cannot be shown again.' });
+  res.status(201).json({ id: r.id, pin, verified: r.verified, note: 'Share this PIN with the reporter privately. It is not stored in plain text and cannot be shown again.' });
 });
 
 adminRouter.patch('/reporters/:id', requireStaff('admin', 'inec', 'cso', 'coordinator'), async (req, res) => {
+  const p = principalOf(req, 'staff');
   const i = body(req, z.object({ verified: z.boolean().optional(), unitCode: z.string().optional(), resetPin: z.boolean().optional() }));
   const data: Record<string, unknown> = {};
-  if (i.verified !== undefined) data.verified = i.verified;
+  if (i.verified !== undefined) {
+    if (!VERIFIERS.includes(p.role)) throw forbidden('Only INEC, CSO or admin staff can verify reporters');
+    data.verified = i.verified;
+  }
   if (i.unitCode) {
     const u = await prisma.pollingUnit.findUnique({ where: { inecPuCode: i.unitCode } });
     if (!u) throw badRequest('Unknown unit code');
@@ -204,11 +223,11 @@ adminRouter.patch('/reporters/:id', requireStaff('admin', 'inec', 'cso', 'coordi
   }
   let pin: string | undefined;
   if (i.resetPin) {
-    pin = randomDigits(4);
-    data.pinHash = hashPin(pin);
+    pin = randomDigits(REPORTER_PIN_LENGTH);
+    Object.assign(data, { pinHash: hashPin(pin), pinFailures: 0, lockedAt: null });
   }
   const r = await prisma.fieldReporter.update({ where: { id: String(req.params.id) }, data });
-  res.json({ id: r.id, verified: r.verified, ...(pin ? { pin } : {}) });
+  res.json({ id: r.id, verified: r.verified, locked: !!r.lockedAt, ...(pin ? { pin } : {}) });
 });
 
 // ---- Observer contacts (escalation recipients) ----------------------------------------------------
@@ -264,11 +283,13 @@ adminRouter.get('/volunteers', async (req, res) => {
   res.json(vs.map((v) => ({ id: v.id, name: v.name, ward: v.ward.inecWardCode, assistTypes: v.assistTypes, trained: v.trained, isCoordinator: v.isCoordinator, active: v.active, assists: v._count.assists })));
 });
 
-adminRouter.get('/assists', async (req, res) => {
+adminRouter.get('/assists', requireStaff('admin', 'cso', 'coordinator'), async (req, res) => {
+  const p = principalOf(req, 'staff');
+  // Rider names only go to the people arranging the in-person help
+  const showNames = p.role === 'admin' || p.role === 'coordinator';
   const { status } = query(req, z.object({ status: z.enum(['open', 'matched', 'completed', 'cancelled']).optional() }));
   const as = await prisma.assistRequest.findMany({ where: { status }, include: { rider: { include: { ward: true, unit: true } }, volunteer: true }, orderBy: { createdAt: 'desc' }, take: 200 });
-  // Rider names are visible to coordinators only because the Buddy escalated for in-person help.
-  res.json(as.map((a) => ({ id: a.id, type: a.type, reason: a.reason, note: a.note, status: a.status, createdAt: a.createdAt, ward: a.rider.ward.inecWardCode, unit: a.rider.unit?.inecPuCode ?? null, riderName: a.rider.name, volunteer: a.volunteer && { id: a.volunteer.id, name: a.volunteer.name } })));
+  res.json(as.map((a) => ({ id: a.id, type: a.type, reason: a.reason, note: showNames ? a.note : null, status: a.status, createdAt: a.createdAt, notifiedAt: a.notifiedAt, ward: a.rider.ward.inecWardCode, unit: a.rider.unit?.inecPuCode ?? null, riderName: showNames ? a.rider.name : null, volunteer: a.volunteer && { id: a.volunteer.id, name: a.volunteer.name } })));
 });
 
 adminRouter.patch('/assists/:id', requireStaff('admin', 'cso', 'coordinator'), async (req, res) => {
@@ -289,6 +310,14 @@ adminRouter.post('/riders/unmatched', requireStaff('admin', 'cso', 'coordinator'
   }));
   const r = await createUnmatchedRider({ ...i, inecWardCode: i.wardCode, inecPuCode: i.unitCode });
   res.status(201).json({ id: r.id, awaitingMatch: true });
+});
+
+/** A coordinator ends a pairing on the Rider's request, using the Rider's release code. */
+adminRouter.post('/riders/release', requireStaff('admin', 'cso', 'coordinator'), async (req, res) => {
+  const { releaseCode } = body(req, z.object({ releaseCode: z.string().min(4).max(12) }));
+  const r = await dissolveByReleaseCode(releaseCode);
+  if (!r) throw notFound('No active pairing with that code');
+  res.json({ dissolved: true });
 });
 
 // ---- Media (audio guides, NSL clips) -----------------------------------------------------------------
@@ -329,12 +358,20 @@ adminRouter.post('/fund/disbursements', requireStaff('admin'), async (req, res) 
   const ward = await prisma.ward.findUnique({ where: { inecWardCode: i.wardCode } });
   if (!ward) throw notFound('Ward not found');
   const card = await prisma.wardReportCard.findUnique({ where: { wardId_electionId: { wardId: ward.id, electionId: election.id } } });
-  if (!card || card.baselineBand !== 'red' || card.band !== 'green') {
-    throw badRequest(`Ward is not eligible: needs red -> green, has ${card?.baselineBand ?? '?'} -> ${card?.band ?? readinessBand(ward.readinessScore)}`);
+  // baseline = the ward's card when the election was activated (start of the campaign)
+  if (!card?.baselineBand) throw badRequest('No baseline recorded for this ward; it is captured when the election is activated');
+  if (card.baselineBand !== 'red' || card.band !== 'green') {
+    throw badRequest(`Ward is not eligible: needs red -> green, has ${card.baselineBand} -> ${card.band}`);
   }
-  const bal = ((await prisma.fundContribution.aggregate({ _sum: { amountNgn: true } }))._sum.amountNgn ?? 0) - ((await prisma.fundDisbursement.aggregate({ _sum: { amountNgn: true } }))._sum.amountNgn ?? 0);
-  if (i.amountNgn > bal) throw badRequest('Insufficient fund balance');
-  res.status(201).json(await prisma.fundDisbursement.create({ data: { wardId: ward.id, electionId: election.id, amountNgn: i.amountNgn, purpose: i.purpose, fromBand: 'red', toBand: 'green', verifiedBy: i.verifiedBy } }));
+  // serialise disbursements so two concurrent requests cannot overdraw the fund
+  const d = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('last_mile_fund'))`;
+    const inN = (await tx.fundContribution.aggregate({ _sum: { amountNgn: true } }))._sum.amountNgn ?? 0;
+    const outN = (await tx.fundDisbursement.aggregate({ _sum: { amountNgn: true } }))._sum.amountNgn ?? 0;
+    if (i.amountNgn > inN - outN) throw badRequest('Insufficient fund balance');
+    return tx.fundDisbursement.create({ data: { wardId: ward.id, electionId: election.id, amountNgn: i.amountNgn, purpose: i.purpose, fromBand: 'red', toBand: 'green', verifiedBy: i.verifiedBy } });
+  });
+  res.status(201).json(d);
 });
 
 // ---- Staff users ---------------------------------------------------------------------------------------
@@ -342,6 +379,17 @@ adminRouter.post('/staff', requireStaff('admin'), async (req, res) => {
   const i = body(req, z.object({ phone: phoneField, name: z.string(), organisation: z.string().optional(), role: z.enum(['admin', 'inec', 'cso', 'coordinator']) }));
   const s = await prisma.staffUser.create({ data: { phoneHash: phoneFields(i.phone).phoneHash, name: i.name, organisation: i.organisation, role: i.role } });
   res.status(201).json({ id: s.id });
+});
+
+adminRouter.patch('/staff/:id', requireStaff('admin'), async (req, res) => {
+  const i = body(req, z.object({ active: z.boolean().optional(), role: z.enum(['admin', 'inec', 'cso', 'coordinator']).optional() }));
+  const id = String(req.params.id);
+  const s = await prisma.staffUser.update({
+    where: { id },
+    data: { ...i, ...(i.active === false ? { deactivatedAt: new Date() } : i.active ? { deactivatedAt: null } : {}) },
+  });
+  await forgetStaff(id); // takes effect on the next request, not after the cache expires
+  res.json({ id: s.id, active: s.active, role: s.role });
 });
 
 // ---- Manual job triggers (also run on schedule by the worker) ------------------------------------------
@@ -355,6 +403,7 @@ adminRouter.post('/jobs/:job', requireStaff('admin', 'inec', 'cso'), async (req,
     'briefings-morning': () => sendRiskBriefings(election, 'morning'),
     'report-cards': () => computeAllCards(election),
     'escalation-check': () => runEscalationCheck(election).then((r) => r.length),
+    rematch: () => rematchWaitingRiders(),
   };
   const map: Record<string, [Parameters<typeof queue>[0], string, object?]> = {
     'risk-score': ['risk', 'score-all'],
@@ -362,6 +411,7 @@ adminRouter.post('/jobs/:job', requireStaff('admin', 'inec', 'cso'), async (req,
     'briefings-morning': ['risk', 'briefings', { round: 'morning' }],
     'report-cards': ['reports', 'compute'],
     'escalation-check': ['escalation', 'check'],
+    rematch: ['buddy', 'rematch'],
   };
   if (!run[job]) throw notFound(`Unknown job ${job}. Valid: ${Object.keys(run).join(', ')}`);
   if (sync) return res.json({ job, result: await run[job]!() });

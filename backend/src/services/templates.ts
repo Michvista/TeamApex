@@ -9,6 +9,7 @@
  * Placeholders: {rider} {unit} {score} {reasons} {arrival} {time} {item} {deadline} {office} {bring}
  */
 import type { Language } from '@prisma/client';
+import { env } from '../config/env.js';
 
 export type TemplateKey =
   | 'checklist_intro'
@@ -41,7 +42,7 @@ export const TEMPLATES: Table = {
     ig: { wa: 'Ncheta maka {rider}: {item}. Ubochi ikpeazu bu {deadline}.', sms: 'Waka Go: {rider} {item} tupu {deadline}' },
   },
   risk_alert: {
-    en: { wa: "{rider}'s polling unit risk is {score}/100: {reasons}. Go early, by {arrival}, and bring {bring}.", sms: 'Waka Go: PU risk {score}/100. Go by {arrival}. Bring PVC.' },
+    en: { wa: "Polling unit risk for {rider} is {score}/100: {reasons}. Go early, by {arrival}, and bring {bring}.", sms: 'Waka Go: PU risk {score}/100. Go by {arrival}. Bring PVC.' },
     pcm: { wa: 'Your PU risk na {score}/100: {reasons}. Go early, by {arrival}, carry {bring}.', sms: 'Waka Go: PU risk {score}/100. Go by {arrival}. Carry PVC.' },
     ha: { wa: 'Hadarin rumfar zabe {score}/100: {reasons}. Ku tafi da wuri, kafin {arrival}. Ku dauki {bring}.', sms: 'Waka Go: Hadari {score}/100. Tafi kafin {arrival}' },
     yo: { wa: 'Ewu ibudo idibo je {score}/100: {reasons}. E lo ni kutukutu, ki {arrival}. E mu {bring}.', sms: 'Waka Go: Ewu {score}/100. Lo ki {arrival}' },
@@ -69,7 +70,7 @@ export const TEMPLATES: Table = {
     ig: { wa: 'Ntuli aka amalitela! Oge eruola.', sms: 'Waka Go: Ntuli aka amalitela. Gaa!' },
   },
   status_problem: {
-    en: { wa: 'There is a reported problem at your PU ({time}). Observers have been informed. Stay calm and wait for an update.', sms: 'Waka Go: Problem reported at your PU {time}. Wait for update.' },
+    en: { wa: 'A problem was reported at your PU ({time}) and observers have been alerted. Stay calm and wait for an update.', sms: 'Waka Go: Problem reported at your PU {time}. Wait for update.' },
     pcm: { wa: 'Wahala small dey your PU ({time}). We don tell observers. Hold on, we go update you.', sms: 'Waka Go: Wahala dey your PU {time}. We go update you.' },
     ha: { wa: 'An samu matsala a rumfar ku ({time}). Ku jira labari.', sms: 'Waka Go: Matsala {time}. Ku jira' },
     yo: { wa: 'Isoro wa ni ibudo yin ({time}). E duro de iroyin.', sms: 'Waka Go: Isoro {time}. E duro' },
@@ -118,3 +119,45 @@ export const CHECKLIST_ITEMS = [
 ] as const;
 
 export const ASSIST_CHECKLIST_ITEM = { key: 'assist_plan', label: 'Agree how the Rider will get help on the day (audio, sign language or a volunteer)' } as const;
+
+// ---------------------------------------------------------------------------
+// WhatsApp Message Templates (outside the 24h customer-service window)
+// ---------------------------------------------------------------------------
+/** Templates that carry the checklist's quick-reply buttons (Done / Need help). */
+export const TEMPLATES_WITH_BUTTONS: TemplateKey[] = ['checklist_intro', 'reminder'];
+
+const locales = () =>
+  Object.fromEntries(env.WHATSAPP_TEMPLATE_LOCALES.split(',').map((p) => p.split(':').map((x) => x.trim()) as [string, string]));
+
+export interface MetaTemplate {
+  /** name to register in Meta Business Manager, e.g. wakago_status_voting_started_pcm */
+  name: string;
+  languageCode: string;
+  /** body with {{1}}..{{n}} parameters, exactly as it must be submitted */
+  body: string;
+  /** fact names in parameter order */
+  vars: string[];
+  buttons: string[];
+}
+
+/**
+ * The approved-template version of a reviewed template: same text, with each
+ * {placeholder} turned into a numbered parameter. Submitting these bodies keeps
+ * template and free-form messages identical.
+ */
+export function metaTemplate(key: TemplateKey, language: Language): MetaTemplate {
+  const vars: string[] = [];
+  const body = TEMPLATES[key][language].wa.replace(/\{(\w+)\}/g, (_, v: string) => {
+    vars.push(v);
+    return `{{${vars.length}}}`;
+  });
+  // Meta rejects a template body that ends with a variable, so those get a sign-off.
+  const signed = /\}\}[\s.!]*$/.test(body) ? `${body} - Waka Go` : body;
+  return {
+    name: `${env.WHATSAPP_TEMPLATE_PREFIX}${key}_${language}`,
+    languageCode: locales()[language] ?? 'en',
+    body: signed,
+    vars,
+    buttons: TEMPLATES_WITH_BUTTONS.includes(key) ? ['Done', 'Need help'] : [],
+  };
+}

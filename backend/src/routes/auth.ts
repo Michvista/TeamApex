@@ -1,15 +1,16 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { signToken, type Principal } from '../lib/auth.js';
 import { forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
+import { limiter } from '../lib/rateLimit.js';
 import { body } from '../lib/validate.js';
 import { requestOtp, verifyOtp } from '../services/otp.js';
 
 export const authRouter = Router();
 
-const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+const otpLimiter = limiter('otp', 10 * 60 * 1000, env.OTP_IP_LIMIT);
 
 authRouter.post('/otp/request', otpLimiter, async (req, res) => {
   const { phone } = body(req, z.object({ phone: z.string().min(7) }));
@@ -41,6 +42,7 @@ authRouter.post('/otp/verify', otpLimiter, async (req, res) => {
   } else if (as === 'reporter') {
     const r = await prisma.fieldReporter.findUnique({ where: { phoneHash } });
     if (!r) throw notFound('This number is not registered as a field reporter');
+    if (r.lockedAt) throw forbidden('Reporter account is locked. Ask your coordinator to reset your PIN.');
     principal = { kind: 'reporter', id: r.id, unitId: r.unitId, phoneHash };
   } else {
     const s = await prisma.staffUser.findUnique({ where: { phoneHash } });

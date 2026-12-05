@@ -4,7 +4,7 @@ Base URL (local): `http://localhost:4000`. All app routes are under `/v1`. JSON 
 
 - **Auth:** `Authorization: Bearer <token>` (JWT from the OTP flow below).
 - **Errors:** always `{ "error": { "code": string, "message": string, "details"?: any } }`.
-  Codes: `bad_request` (400, validation `details` = zod `flatten()`), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `rate_limited` (429), `internal` (500).
+  Codes: `bad_request` (400, validation `details` = zod `flatten()`), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `rate_limited` (429: OTP requests per IP and per phone, a daily OTP budget, and `API_RATE_LIMIT_PER_MIN` per IP across `/v1`), `internal` (500).
 - **Times:** ISO-8601 UTC. Display them in `Africa/Lagos` (WAT, UTC+1).
 - **Bands:** `"red" | "amber" | "green"`. For **readiness and report card** scores, higher is better (green ≥ 80, amber ≥ 65). For **risk**, higher is worse (red ≥ 60, amber ≥ 35).
 - **Languages:** `en | pcm | ha | yo | ig`.
@@ -15,7 +15,7 @@ With the demo seed (`npm run db:seed`), these logins exist. With `DEV_MODE=true`
 | Who | Phone | `as` |
 |---|---|---|
 | Emeka (Buddy) | 08031234567 | `buddy` |
-| Corporal Bello (corps reporter, USSD PIN `1234`) | 08051234567 | `reporter` |
+| Corporal Bello (corps reporter, USSD PIN `123456`) | 08051234567 | `reporter` |
 | Demo admin | 08000000001 | `staff` |
 | Demo CSO desk | 08000000002 | `staff` |
 
@@ -55,7 +55,7 @@ PATCH accepts any of `name, unitCode, languagePref, literacyLevel, availability,
 ### Riders
 | | |
 |---|---|
-| `GET /v1/buddies/me/riders` | list of Rider |
+| `GET /v1/buddies/me/riders` | list of Rider. Each includes `releaseCode`: show it to the Buddy to pass on, so the Rider can leave by USSD (`*…# → 7`) without the Buddy. |
 | `POST /v1/buddies/me/riders` | `{ name?, unitCode?, pvcStatus: unknown\|confirmed\|uncollected, assistNeeded, assistType: none\|audio\|nsl\|physical, availability }` → 201 Rider. 400 if the unit is outside the Buddy's ward. 409 if the Buddy already has their maximum (default 1). |
 | `PATCH /v1/buddies/me/riders/:id` | same fields, all optional. Setting `pvcStatus: "confirmed"` raises the ward's Gap Map score. Setting `unitCode` ticks the "polling unit" checklist item. |
 | `DELETE /v1/buddies/me/riders/:id` | dissolve the pair (204) |
@@ -130,13 +130,13 @@ UnitStatusView:
 | | |
 |---|---|
 | `GET /v1/reports/wards?state=&lga=&electionId=` | `{ election, wards: [{ code, name, lga, state, score, band, lgaRank, readinessScore, avgOpeningMinutes, turnoutPct, lastComputedAt }] }`, sorted by score. Use it for the national map. |
-| `GET /v1/reports/wards/:code` | the public page `wakago.ng/ward/[code]`: `current` (score, band, `components`, `weights`, lgaRank, unitsOpened/Total, escalations…), `history[]` (trend), `lgaRanking[]` (neighbouring wards), `escalationLog[]`, and a `source` disclaimer to show on the page |
+| `GET /v1/reports/wards/:code` | the public page `wakago.ng/ward/[code]`: `current` (score, band, `components`, `weights`, lgaRank, unitsOpened/Total over covered units, escalations, `baselineScore` from election activation…), `history[]` (trend), `lgaRanking[]` (neighbouring wards), `escalationLog[]`, and a `source` disclaimer to show on the page |
 | `GET /v1/reports/wards/:code/card.svg` | 1200×630 share image (also usable as `og:image`) |
 
 `components.opening` and `components.turnout` are `null` until that data exists. The weights are then re-normalised.
 
 ### Other
-- `GET /v1/escalations?wardCode=`: the public escalation feed for the active election.
+- `GET /v1/escalations?wardCode=`: the public escalation feed for the active election. Each item has `kind`: `no_start` or `problem`.
 - `GET /v1/media?topic=&language=&kind=audio|nsl_video`: audio guides and NSL clips. Topics: `pvc_collection, find_unit, what_to_bring, queue, rights`.
 - `GET /v1/elections/active`
 
@@ -162,14 +162,16 @@ Roles: `admin` (can do everything), `inec`, `cso`, `coordinator`.
 
 | Endpoint | Roles | Purpose |
 |---|---|---|
-| `GET /v1/admin/dashboard` | any | pilot success metrics `{ value, target, unit? }` (Build Doc §13) |
+| `GET /v1/admin/dashboard` | any | pilot success metrics `{ value, target, unit? }` (Build Doc §13). `unitsWithTrackerTap` is measured over covered units (`totals.unitsCovered`). Also `escalationsUndelivered` (show as a red alert when > 0) and `llm` (hourly Gemini/Groq/template/rejected counts). |
 | `GET/POST /v1/admin/elections`, `PATCH /:id`, `POST /:id/activate` | admin (PATCH: inec) | election config: `pollOpenTime`, `escalationThreshold` "HH:mm", `escalationOverrides { state: "HH:mm" }`, `pvcCollectionDeadline` |
 | `POST /v1/admin/import/wards` / `import/units` | admin, inec | bulk load INEC open data (see the schema in `routes/admin.ts`). Ward `boundary` is a GeoJSON geometry. |
 | `PATCH /v1/admin/wards/:code` | admin, inec, cso | update aggregates (PVC figures etc.) |
 | `POST /v1/admin/wards/:code/results` | admin, inec | `{ votesCast, registered }` official turnout |
-| `GET/POST /v1/admin/reporters`, `PATCH /:id` | onboard: admin, inec, cso, coordinator | **the response to POST contains the 4-digit USSD `pin` once. Show it and tell the user to save it.** PATCH `{ verified, unitCode, resetPin }`. |
+| `GET/POST /v1/admin/reporters`, `PATCH /:id` | onboard: admin, inec, cso, coordinator | **the response to POST contains the 6-digit USSD `pin` once. Show it and tell the user to save it.** New reporters are `verified: false`; only admin, inec and cso staff can set `verified`. PATCH `{ verified, unitCode, resetPin }` (`resetPin` also unlocks a locked account). List rows include `locked`. |
 | `GET/POST/DELETE /v1/admin/observers` | admin, inec, cso | escalation recipients (`wardCode` omitted means all wards) |
-| `GET /v1/admin/escalations`, `POST /:id/ack` | any | live escalation list and acknowledge |
+| `GET /v1/admin/escalations`, `POST /:id/ack` | any | live escalation list and acknowledge. Each has `kind` (`no_start` or `problem`), `attempts`, `notifiedAt` (null = not yet delivered to every recipient) and `lastError`. |
+| `POST /v1/admin/riders/release` | admin, cso, coordinator | `{ releaseCode }` ends a pairing on the Rider's behalf (404 if no active pairing) |
+| `PATCH /v1/admin/staff/:id` | admin | `{ active?, role? }`. Takes effect on the staff member's next request. |
 | `GET/POST /v1/admin/volunteers` | coordinators | volunteer roster |
 | `GET /v1/admin/assists?status=`, `PATCH /:id` | coordinators | assist requests queue |
 | `POST /v1/admin/riders/unmatched` | coordinators | register someone who needs a Buddy (auto-matched in their ward) |
@@ -183,5 +185,6 @@ Roles: `admin` (can do everything), `inec`, `cso`, `coordinator`.
 ## 6. Webhooks (providers, not the frontend)
 
 - `GET/POST /webhooks/whatsapp`: Meta verify and inbound messages and receipts. Checklist buttons send `CHK:<itemId>:done|escalate`. Reporters reply `1`–`4`. Anyone can send `STATUS <PU code>`.
-- `POST /webhooks/at/ussd`: Africa's Talking USSD callback.
-- `POST /webhooks/at/sms-delivery`: Africa's Talking delivery reports.
+- `POST /webhooks/at/:token/ussd`: Africa's Talking USSD callback. `:token` must equal `AT_WEBHOOK_TOKEN` (403 otherwise); `AT_ALLOWED_IPS` optionally restricts source IPs.
+- `POST /webhooks/at/:token/sms-delivery`: Africa's Talking delivery reports, same auth.
+- USSD menu option `7` lets a Rider end their pairing with a release code (5 tries per phone per hour).
