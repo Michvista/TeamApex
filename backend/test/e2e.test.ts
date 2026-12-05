@@ -17,8 +17,8 @@ import { atLocalTime } from '../src/lib/time.js';
 import { handleInbound } from '../src/routes/webhooks.js';
 
 const app = createApp();
-const STORY_WARD = '04-19-01';
-const STORY_UNIT = '04-19-01-001';
+const STORY_WARD = '04-15-13'; // Ukpor I, Nnewi South (real INEC code)
+const STORY_UNIT = '04-15-13-001'; // Umuezeani Village Hall I
 
 async function login(phone: string, as: 'buddy' | 'reporter' | 'staff' = 'buddy') {
   await redis.del(`otp:rl:*`);
@@ -79,9 +79,9 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
     const r = await request(app).get(`/v1/gapmap/wards/${STORY_WARD}`).expect(200);
     expect(r.body.pvcCoveragePct).toBe(61);
     expect(r.body.readinessBand).toBe('red');
-    expect(r.body.units).toHaveLength(5);
+    expect(r.body.units).toHaveLength(15); // the ward's real polling units
     const geo = await request(app).get('/v1/gapmap/wards.geojson').expect(200);
-    expect(geo.body.features).toHaveLength(10);
+    expect(geo.body.features).toHaveLength(30); // all wards in Nnewi South + North
   });
 
   it('a new Buddy registers via OTP and adds a Rider; a checklist is created', async () => {
@@ -97,9 +97,9 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
 
     // different ward unit is refused: "the system confirms both are in the same ward"
     await request(app).post('/v1/buddies/me/riders').set('Authorization', `Bearer ${reg.body.token}`)
-      .send({ unitCode: '04-18-01-001' }).expect(400);
+      .send({ unitCode: '04-14-01-001' }).expect(400);
     const rider = await request(app).post('/v1/buddies/me/riders').set('Authorization', `Bearer ${reg.body.token}`)
-      .send({ name: 'Baba', unitCode: '04-19-01-002', pvcStatus: 'uncollected', assistNeeded: true, assistType: 'physical' }).expect(201);
+      .send({ name: 'Baba', unitCode: '04-15-13-002', pvcStatus: 'uncollected', assistNeeded: true, assistType: 'physical' }).expect(201);
     expect(rider.body.checklist.map((c: { key: string }) => c.key)).toEqual(['pvc_status', 'polling_unit', 'collection_deadline', 'assist_plan']);
     expect(rider.body.assist).toEqual({ status: 'matched', type: 'physical' });
 
@@ -141,7 +141,7 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
 describe('Scene 2: unit risk alert', () => {
   it('scores units with explainable top-two factors', async () => {
     const r = await request(app).post('/v1/admin/jobs/risk-score?sync=true').set('Authorization', `Bearer ${admin}`).expect(200);
-    expect(r.body.result).toBe(50);
+    expect(r.body.result).toBe(615);
     const u = await request(app).get(`/v1/units/${STORY_UNIT}`).expect(200);
     expect(u.body.risk.band).toBe('red');
     expect(u.body.risk.score).toBeGreaterThanOrEqual(60);
@@ -228,8 +228,8 @@ describe('Scene 4: Corporal Bello taps the tracker (USSD + web + offline)', () =
   });
 
   it('voter USSD status lookup by digits-only PU code', async () => {
-    const out = await handleUssd({ sessionId: 's3', phoneNumber: '+2348031234567', text: '2*041901001' });
-    expect(out).toMatch(/^END Central School Ukpor I\nStatus: Materials don land/);
+    const out = await handleUssd({ sessionId: 's3', phoneNumber: '+2348031234567', text: '2*041513001' });
+    expect(out).toMatch(/^END UMUEZEANI VILLAGE HALL I\nStatus: Materials don land/);
     expect(await handleUssd({ sessionId: 's3', phoneNumber: '+2348031234567', text: '1*999' })).toMatch(/not found/);
   });
 
@@ -298,12 +298,12 @@ describe('Scene 6: Ward Report Card', () => {
     expect(r.body.current.turnoutPct).toBe(61);
     expect(r.body.current.unitsOpened).toBe(1);
     expect(r.body.current.escalations).toBe(1);
-    expect(r.body.lgaRanking).toHaveLength(5);
+    expect(r.body.lgaRanking).toHaveLength(20);
     expect(r.body.history).toHaveLength(2);
     const svg = await request(app).get(`/v1/reports/wards/${STORY_WARD}/card.svg`).expect(200);
     expect(svg.headers['content-type']).toMatch(/image\/svg\+xml/);
     const list = await request(app).get('/v1/reports/wards?lga=Nnewi%20South').expect(200);
-    expect(list.body.wards).toHaveLength(5);
+    expect(list.body.wards).toHaveLength(20);
   });
 
   it('dashboard reports pilot success metrics', async () => {
@@ -321,7 +321,7 @@ describe('Scene 6: Ward Report Card', () => {
 describe('admin data management', () => {
   it('onboards a reporter and returns the PIN exactly once', async () => {
     const r = await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${admin}`)
-      .send({ phone: '08077770000', role: 'observer', unitCode: '04-18-01-001' }).expect(201);
+      .send({ phone: '08077770000', role: 'observer', unitCode: '04-14-01-001' }).expect(201);
     expect(r.body.pin).toMatch(/^\d{6}$/);
     expect(r.body.verified).toBe(false); // must be verified by INEC, a CSO or an admin
     const list = await request(app).get('/v1/admin/reporters?unitCode=04-18-01-001').set('Authorization', `Bearer ${admin}`).expect(200);
@@ -336,12 +336,12 @@ describe('admin data management', () => {
   it('coordinator-registered Rider is matched to an in-ward Buddy', async () => {
     const { matchRider } = await import('../src/services/buddy.js');
     const r = await request(app).post('/v1/admin/riders/unmatched').set('Authorization', `Bearer ${admin}`)
-      .send({ wardCode: '04-18-02' }).expect(201);
+      .send({ wardCode: '04-14-02' }).expect(201);
     expect(await matchRider(r.body.id)).toBeNull(); // no Buddy in that ward yet
 
     const v = await login('08062223333');
     await request(app).post('/v1/buddies').set('Authorization', `Bearer ${v.token}`)
-      .send({ phone: '08062223333', name: 'Ngozi', wardCode: '04-18-02', consent: true }).expect(201);
+      .send({ phone: '08062223333', name: 'Ngozi', wardCode: '04-14-02', consent: true }).expect(201);
     const m = await matchRider(r.body.id);
     expect(m).not.toBeNull();
     expect((await prisma.checklistItem.count({ where: { riderId: r.body.id } }))).toBe(3);
@@ -377,7 +377,7 @@ describe('hardening', () => {
   it('wrong PINs pause the phone, then lock the account until a coordinator resets it', async () => {
     const { hashPhone } = await import('../src/lib/crypto.js');
     const created = await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${admin}`)
-      .send({ phone: '08077771111', role: 'corps', unitCode: '04-18-01-002', verified: true }).expect(201);
+      .send({ phone: '08077771111', role: 'corps', unitCode: '04-14-01-002', verified: true }).expect(201);
     const s = { sessionId: 'pin', phoneNumber: '+2348077771111' };
     for (let i = 0; i < 5; i++) expect(await handleUssd({ ...s, text: '6*000000' })).toBe('END Wrong PIN.');
     expect(await handleUssd({ ...s, text: `6*${created.body.pin}` })).toMatch(/Try again in 15 minutes/); // paused even with the right PIN
@@ -392,11 +392,20 @@ describe('hardening', () => {
     expect(await handleUssd({ ...s, text: `6*${reset.body.pin}` })).toMatch(/^CON/);
   });
 
+  it('an unverified reporter only learns their status after entering the right PIN', async () => {
+    const r = await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${admin}`)
+      .send({ phone: '08077773333', role: 'observer', unitCode: '04-14-01-004' }).expect(201);
+    const s = { sessionId: 'unv', phoneNumber: '+2348077773333' };
+    expect(await handleUssd({ ...s, text: '6' })).toBe('CON Enter your PIN:');
+    expect(await handleUssd({ ...s, text: '6*000000' })).toBe('END Wrong PIN.');
+    expect(await handleUssd({ ...s, text: `6*${r.body.pin}` })).toMatch(/awaiting verification/);
+  });
+
   it('only INEC, CSO or admin staff can verify reporters', async () => {
     const coord = await prisma.staffUser.create({ data: { phoneHash: (await import('../src/lib/crypto.js')).hashPhone('08000000003'), name: 'Coord', organisation: 'x', role: 'coordinator' } });
     const tok = (await login('08000000003', 'staff')).token;
     await request(app).post('/v1/admin/reporters').set('Authorization', `Bearer ${tok}`)
-      .send({ phone: '08077772222', role: 'observer', unitCode: '04-18-01-003', verified: true }).expect(403);
+      .send({ phone: '08077772222', role: 'observer', unitCode: '04-14-01-003', verified: true }).expect(403);
     await prisma.staffUser.delete({ where: { id: coord.id } });
   });
 

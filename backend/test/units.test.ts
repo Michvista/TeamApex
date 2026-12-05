@@ -77,3 +77,22 @@ describe('briefing timing (Lagos time, from poll-open)', () => {
     expect(briefingRoundDue(election, atLocalTime('2027-02-20', '12:00'))).toBeNull();
   });
 });
+
+describe('voice notes and reviewed translations', () => {
+  it('turns spoken answers into what a typed message would be', async () => {
+    const { normaliseTranscript } = await import('../src/routes/webhooks.js');
+    expect(normaliseTranscript('Two.')).toBe('2');
+    expect(normaliseTranscript('Mẹ́ta')).toBe('3');
+    expect(normaliseTranscript('ɗaya')).toBe('1');
+    expect(normaliseTranscript('Status 04 15 13 001')).toBe('Status 041513001');
+    expect(normaliseTranscript('PIN 1 2 3 4 5 6')).toBe('PIN 123456');
+  });
+
+  it('uses a translation only when reviewed and its placeholders match', async () => {
+    const { reviewedText } = await import('../src/services/i18n.js');
+    const en = 'Reminder for {rider}: {item}.';
+    expect(reviewedText({ text: 'Iranti fun {rider}: {item}.', reviewedBy: null }, en)).toBeUndefined();
+    expect(reviewedText({ text: 'Iranti fun {rider}: {item}.', reviewedBy: 'Adebayo' }, en)).toBe('Iranti fun {rider}: {item}.');
+    expect(reviewedText({ text: 'Iranti fun {name}: {item}.', reviewedBy: 'Adebayo' }, en)).toBeUndefined();
+  });
+});

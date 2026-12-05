@@ -20,7 +20,10 @@
     "prisma:generate": "prisma generate",
     "risk:train": "tsx src/cli/train-risk.ts",
     "templates:meta": "tsx src/cli/whatsapp-templates.ts",
-    "import:boundaries": "tsx src/cli/import-geojson.ts"
+    "import:boundaries": "tsx src/cli/import-geojson.ts",
+    "import:inec": "tsx src/cli/import-inec.ts",
+    "i18n:translate": "tsx src/cli/translate.ts",
+    "media:register": "tsx src/cli/register-media.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -47,12 +50,14 @@
     "zod": "~3.25.76"
   },
   "devDependencies": {
+    "@types/autocannon": "^7.12.7",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
+    "autocannon": "^8.0.0",
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",

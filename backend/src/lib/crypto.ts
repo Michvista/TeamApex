@@ -51,6 +51,19 @@ export function hashPin(pin: string): string {
   return `${salt}:${hash}`;
 }
 
+const scryptAsync = (pin: string, salt: string) =>
+  new Promise<Buffer>((resolve, reject) => crypto.scrypt(pin, salt, 32, (err, key) => (err ? reject(err) : resolve(key))));
+
+/** Same as verifyPin, but runs scrypt on the libuv thread pool so it never blocks the event loop. */
+export async function verifyPinAsync(pin: string, stored: string): Promise<boolean> {
+  const [salt, hash] = stored.split(':');
+  if (!salt || !hash) return false;
+  const candidate = await scryptAsync(pin, salt);
+  const expected = Buffer.from(hash, 'hex');
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
+
+/** Synchronous check: blocks the event loop for ~50 ms. Request paths use verifyPinAsync. */
 export function verifyPin(pin: string, stored: string): boolean {
   const [salt, hash] = stored.split(':');
   if (!salt || !hash) return false;

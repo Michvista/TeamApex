@@ -14,9 +14,12 @@ FROM node:24-alpine
 WORKDIR /app
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
+# scrypt PIN checks run on the libuv pool; more threads = more concurrent USSD logins
+ENV UV_THREADPOOL_SIZE=16
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
+COPY data ./data
 COPY package.json ./
 USER node
 EXPOSE 4000

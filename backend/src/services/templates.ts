@@ -10,6 +10,7 @@
  */
 import type { Language } from '@prisma/client';
 import { env } from '../config/env.js';
+import { reviewedFiles, reviewedText } from './i18n.js';
 
 export type TemplateKey =
   | 'checklist_intro'
@@ -98,6 +99,17 @@ export const TEMPLATES: Table = {
     ig: { wa: 'Koodu Waka Go: {code}', sms: 'Koodu Waka Go: {code}' },
   },
 };
+
+// Native-speaker-reviewed translations (data/i18n/*.json) replace the built-in drafts.
+for (const [lang, file] of Object.entries(reviewedFiles()) as [Language, NonNullable<ReturnType<typeof reviewedFiles>[Language]>][]) {
+  for (const [key, t] of Object.entries(file.templates ?? {})) {
+    const row = TEMPLATES[key as TemplateKey]?.[lang];
+    const en = TEMPLATES[key as TemplateKey]?.en;
+    if (!row || !en) continue;
+    row.wa = reviewedText(t.wa, en.wa) ?? row.wa;
+    row.sms = reviewedText(t.sms, en.sms) ?? row.sms;
+  }
+}
 
 export function fill(template: string, vars: Record<string, string | number | undefined>): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => (vars[k] == null ? '' : String(vars[k]))).replace(/\s{2,}/g, ' ').trim();

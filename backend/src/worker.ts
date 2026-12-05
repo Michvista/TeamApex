@@ -83,9 +83,10 @@ const workers = (Object.keys(processors) as QueueName[]).map(
   (name) =>
     new Worker(name, processors[name], {
       connection: bullConnection(),
-      concurrency: name === 'nudges' ? 10 : name === 'inbound' ? 5 : 2,
-      // stay well inside WhatsApp Cloud API throughput limits
-      limiter: name === 'nudges' ? { max: 40, duration: 1000 } : undefined,
+      concurrency: name === 'nudges' ? env.NUDGE_CONCURRENCY : name === 'inbound' ? 5 : 2,
+      // WhatsApp Cloud API: 80 msg/s per number by default, up to 1,000 once Meta raises the tier.
+      // The limit is shared by every worker process (BullMQ keeps it in Redis).
+      limiter: name === 'nudges' ? { max: env.NUDGE_RATE_PER_SEC, duration: 1000 } : undefined,
     }),
 );
 for (const w of workers) {

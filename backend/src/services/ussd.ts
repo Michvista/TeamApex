@@ -12,7 +12,8 @@
  * The PIN is re-verified at every step (AT resends it in `text`).
  */
 import type { Language } from '@prisma/client';
-import { hashPhone, verifyPin } from '../lib/crypto.js';
+import crypto from 'node:crypto';
+import { hashPhone, verifyPinAsync } from '../lib/crypto.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
 import { formatLocalTime } from '../lib/time.js';
@@ -52,10 +53,25 @@ async function phonePaused(phoneHash: string) {
 export type PinCheck = 'ok' | 'wrong' | 'locked' | 'paused';
 
 /** Shared by USSD and the WhatsApp reporter unlock. */
-export async function checkReporterPin(reporter: { id: string; pinHash: string; lockedAt: Date | null; phoneHash: string }, pin: string): Promise<PinCheck> {
+/**
+ * USSD re-sends the PIN on every step of a session. After the first correct
+ * check we remember it for the session (keyed to the PIN hash, so a PIN reset
+ * invalidates it), so later steps skip the ~50 ms scrypt.
+ */
+const SESSION_PIN_TTL = 180;
+const sessionPinKey = (sessionId: string, reporterId: string) => `ussd:pinok:${sessionId}:${reporterId}`;
+const sessionPinValue = (pin: string, pinHash: string) => crypto.createHash('sha256').update(`${pin}:${pinHash}`).digest('hex');
+
+export async function checkReporterPin(
+  reporter: { id: string; pinHash: string; lockedAt: Date | null; phoneHash: string },
+  pin: string,
+  sessionId?: string,
+): Promise<PinCheck> {
   if (reporter.lockedAt) return 'locked';
+  if (sessionId && (await redis.get(sessionPinKey(sessionId, reporter.id))) === sessionPinValue(pin, reporter.pinHash)) return 'ok';
   if (await phonePaused(reporter.phoneHash)) return 'paused';
-  if (verifyPin(pin, reporter.pinHash)) {
+  if (await verifyPinAsync(pin, reporter.pinHash)) {
+    if (sessionId) await redis.set(sessionPinKey(sessionId, reporter.id), sessionPinValue(pin, reporter.pinHash), 'EX', SESSION_PIN_TTL);
     await prisma.fieldReporter.updateMany({ where: { id: reporter.id, pinFailures: { gt: 0 } }, data: { pinFailures: 0 } });
     return 'ok';
   }
@@ -114,12 +130,13 @@ export async function handleUssd(req: UssdRequest, now = new Date()): Promise<st
     }
     const reporter = await prisma.fieldReporter.findUnique({ where: { phoneHash }, include: { unit: true } });
     if (!reporter) return end('This number is not registered as a field reporter.');
-    if (!reporter.verified) return end('Your reporter account is awaiting verification.');
     if (reporter.lockedAt) return end(PIN_MESSAGES.locked);
     if (parts.length === 1) return con('Enter your PIN:');
 
-    const pin = await checkReporterPin(reporter, parts[1]!);
+    const pin = await checkReporterPin(reporter, parts[1]!, req.sessionId);
     if (pin !== 'ok') return end(PIN_MESSAGES[pin]);
+    // account state is only revealed after the right PIN, so a borrowed phone learns nothing
+    if (!reporter.verified) return end('Your reporter account is awaiting verification by INEC or a CSO.');
     const menu = TAP_STATUSES.map((s, i) => `${i + 1}. ${STATUS_LABELS[s].pcm}`).join('\n');
     if (parts.length === 2) return con(`PU ${reporter.unit.inecPuCode}\n${reporter.unit.name}\n${menu}`);
 

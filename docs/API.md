@@ -19,7 +19,7 @@ With the demo seed (`npm run db:seed`), these logins exist. With `DEV_MODE=true`
 | Demo admin | 08000000001 | `staff` |
 | Demo CSO desk | 08000000002 | `staff` |
 
-Story ward: `04-19-01` (Ukpor I, Nnewi South, starts red at 61% PVC). Story unit: `04-19-01-001`.
+Story ward: `04-15-13` (Ukpor I, Nnewi South; real INEC code, starts red at 61% PVC with illustrative figures). Story unit: `04-15-13-001` (Umuezeani Village Hall I). The seed holds all 615 real polling units of Nnewi South and Nnewi North.
 
 ---
 
@@ -43,7 +43,7 @@ Returns the current identity: `{ kind, buddy | reporter | staff }`.
 
 ### `POST /v1/buddies` (phone token)
 ```json
-{ "phone": "08061112222", "name": "Ada", "wardCode": "04-19-01", "unitCode": "04-19-01-002",
+{ "phone": "08061112222", "name": "Ada", "wardCode": "04-15-13", "unitCode": "04-15-13-002",
   "languagePref": "pcm", "literacyLevel": "standard|simplified",
   "availability": "morning|afternoon|evening|anytime", "pvcConfirmed": true, "consent": true }
 ```
@@ -64,7 +64,7 @@ Rider shape:
 ```json
 { "id": "…", "name": "Mama Chioma", "pvcStatus": "uncollected", "assistNeeded": false, "assistType": "none",
   "availability": "anytime",
-  "unit": { "code": "04-19-01-001", "name": "Central School Ukpor I", "relocated": false, "relocationNotice": null },
+  "unit": { "code": "04-15-13-001", "name": "UMUEZEANI VILLAGE HALL I", "relocated": false, "relocationNotice": null },
   "checklist": [{ "id": "…", "key": "pvc_status", "label": "…", "status": "pending|done|escalated", "dueAt": "…", "completedAt": null }],
   "assist": { "status": "open|matched|completed|cancelled", "type": "physical" } }
 ```
@@ -101,7 +101,7 @@ The last 50 messages sent to this Buddy: `{ id, trigger, content, channel, state
 
 Ward:
 ```json
-{ "code": "04-19-01", "name": "Ukpor I", "lga": "Nnewi South", "state": "Anambra", "registeredVoters": 6234,
+{ "code": "04-15-13", "name": "Ukpor I", "lga": "Nnewi South", "state": "Anambra", "registeredVoters": 6234,
   "pvcCoveragePct": 61, "historicalTurnoutPct": 38.2, "unitCount": 5, "relocatedUnitCount": 0,
   "readinessScore": 56.4, "readinessBand": "red", "riskScore": 41.2, "riskBand": "amber", "updatedAt": "…" }
 ```

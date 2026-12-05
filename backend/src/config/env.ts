@@ -34,6 +34,9 @@ const schema = z.object({
   OTP_IP_LIMIT: z.coerce.number().default(20),
   /** Requests per minute per IP across the API */
   API_RATE_LIMIT_PER_MIN: z.coerce.number().default(300),
+  /** outbound nudges per second across all workers (keep under the WhatsApp number's throughput tier) */
+  NUDGE_RATE_PER_SEC: z.coerce.number().int().positive().default(70),
+  NUDGE_CONCURRENCY: z.coerce.number().int().positive().default(25),
 
   // --- AI ---
   GEMINI_API_KEY: z.string().optional(),
@@ -41,6 +44,14 @@ const schema = z.object({
   GEMINI_MODEL: z.string().default('gemini-flash-latest'),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  /** model for offline translation drafts (npm run i18n:translate) */
+  GROQ_TRANSLATE_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  /** speech-to-text model for WhatsApp voice notes */
+  GROQ_STT_MODEL: z.string().default('whisper-large-v3'),
+  VOICE_NOTES_ENABLED: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
   /** Languages the LLM may write in. Others always use native-speaker-reviewed templates. */
   LLM_LANGUAGES: z.string().default('en,pcm'),
 

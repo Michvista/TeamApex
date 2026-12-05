@@ -103,3 +103,21 @@ export function verifyWebhookSignature(rawBody: Buffer | undefined, header: stri
   const got = header.slice(7);
   return got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
 }
+
+const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+
+/** Download an inbound media item (e.g. a voice note). Never stored: transcribed in memory and dropped. */
+export async function downloadWhatsAppMedia(mediaId: string): Promise<{ data: Buffer; mimeType: string }> {
+  if (!whatsappConfigured()) throw new Error('WhatsApp is not configured');
+  const auth = { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` };
+  const meta = await fetchWithTimeout(`https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${encodeURIComponent(mediaId)}`, { headers: auth });
+  if (!meta.ok) throw new Error(`media lookup HTTP ${meta.status}`);
+  const info = (await meta.json()) as { url?: string; mime_type?: string; file_size?: number };
+  if (!info.url) throw new Error('media has no url');
+  if ((info.file_size ?? 0) > MAX_MEDIA_BYTES) throw new Error('media too large');
+  const res = await fetchWithTimeout(info.url, { headers: auth });
+  if (!res.ok) throw new Error(`media download HTTP ${res.status}`);
+  const data = Buffer.from(await res.arrayBuffer());
+  if (data.length > MAX_MEDIA_BYTES) throw new Error('media too large');
+  return { data, mimeType: info.mime_type ?? res.headers.get('content-type') ?? 'audio/ogg' };
+}

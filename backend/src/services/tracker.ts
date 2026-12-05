@@ -10,6 +10,7 @@ import { redis } from '../lib/redis.js';
 import { atLocalTime, formatLocalTime } from '../lib/time.js';
 import { enqueueNudge, enqueueProblem, enqueueStatusChanged } from '../queues/index.js';
 import { activeElection } from './elections.js';
+import { reviewedFiles, reviewedText } from './i18n.js';
 import type { TemplateKey } from './templates.js';
 
 export type TapStatus = Exclude<UnitStatusValue, 'unknown'>;
@@ -23,6 +24,13 @@ export const STATUS_LABELS: Record<UnitStatusValue, Record<Language, string>> = 
   voting_started: { en: 'Voting has started', pcm: 'Voting don start', ha: 'An fara zabe', yo: 'Idibo ti bere', ig: 'Ntuli aka amalitela' },
   problem: { en: 'Problem reported', pcm: 'Problem dey', ha: 'An samu matsala', yo: 'Isoro wa', ig: 'Enwere nsogbu' },
 };
+
+for (const [lang, file] of Object.entries(reviewedFiles()) as [Language, NonNullable<ReturnType<typeof reviewedFiles>[Language]>][]) {
+  for (const [status, e] of Object.entries(file.statusLabels ?? {})) {
+    const row = STATUS_LABELS[status as UnitStatusValue];
+    if (row) row[lang] = reviewedText(e, row.en) ?? row[lang];
+  }
+}
 
 /** A tap is "late" when it reaches us more than this long after it was made. */
 const LATE_THRESHOLD_MS = 2 * 60 * 1000;

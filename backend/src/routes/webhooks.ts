@@ -15,7 +15,8 @@ import { hashPhone } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
-import { sendWhatsAppText, verifyWebhookSignature } from '../providers/whatsapp.js';
+import { groqConfigured, transcribe } from '../providers/groq.js';
+import { downloadWhatsAppMedia, sendWhatsAppText, verifyWebhookSignature, whatsappConfigured } from '../providers/whatsapp.js';
 import { enqueueInbound } from '../queues/index.js';
 import { updateChecklistItem } from '../services/buddy.js';
 import { applyReceipt, touchInbound } from '../services/messaging.js';
@@ -40,6 +41,7 @@ export interface WaMessage {
   text?: { body: string };
   interactive?: { button_reply?: { id: string }; list_reply?: { id: string } };
   button?: { payload: string };
+  audio?: { id: string; mime_type?: string; voice?: boolean };
 }
 interface WaStatus {
   id: string;
@@ -70,6 +72,30 @@ export async function processInbound(item: { kind: 'status'; status: WaStatus } 
 const UNLOCK_SECONDS = 12 * 3600;
 const unlockKey = (reporterId: string) => `wa:unlocked:${reporterId}`;
 
+/** Spoken numbers a reporter might say instead of typing 1-4 ("one", "two"...). */
+const SPOKEN_NUMBERS: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', okan: '1', meji: '2', meta: '3', merin: '4', daya: '1', 'ɗaya': '1', biyu: '2', uku: '3', hudu: '4', otu: '1', abuo: '2', ato: '3', ano: '4' };
+
+export function normaliseTranscript(t: string): string {
+  const s = t.trim().replace(/[.!?,]+$/g, '').trim();
+  const n = SPOKEN_NUMBERS[s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+  if (n) return n;
+  // "PIN one two three four five six" / "status 04 15 13 001" -> keep the digits together
+  return s.replace(/(\d)[\s-]+(?=\d)/g, '$1');
+}
+
+async function voiceNoteText(mediaId: string, phoneHash: string): Promise<string | null> {
+  if (!env.VOICE_NOTES_ENABLED || !groqConfigured() || !whatsappConfigured()) return null;
+  try {
+    const buddy = await prisma.buddy.findUnique({ where: { phoneHash }, select: { languagePref: true } });
+    const { data, mimeType } = await downloadWhatsAppMedia(mediaId);
+    const t = await transcribe(data, mimeType, buddy?.languagePref);
+    return t ? normaliseTranscript(t) : null;
+  } catch (e) {
+    logger.warn({ err: (e as Error).message }, 'voice note transcription failed');
+    return null;
+  }
+}
+
 export async function handleInbound(m: WaMessage) {
   let phoneHash: string;
   try {
@@ -82,7 +108,17 @@ export async function handleInbound(m: WaMessage) {
   await touchInbound(phoneHash, m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date());
 
   const reply = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? m.button?.payload ?? '';
-  const text = (m.text?.body ?? '').trim();
+  let text = (m.text?.body ?? '').trim();
+
+  // Voice notes: transcribe (Groq Whisper) and treat the transcript like a typed message.
+  if (m.type === 'audio' && m.audio?.id) {
+    const heard = await voiceNoteText(m.audio.id, phoneHash);
+    if (!heard) {
+      await sendWhatsAppText(to, "Sorry, we could not understand the voice note. Please type your message or use the buttons.");
+      return;
+    }
+    text = heard;
+  }
 
   // Checklist quick replies: CHK:<itemId>:done|escalate (free-form buttons and template buttons)
   const chk = /^CHK:([^:]+):(done|escalate)$/.exec(reply);

@@ -1,0 +1,17 @@
+{
+  "_note": "Source scripts for the audio guides (Build Doc: low-literacy and visually impaired voters). English and Pidgin are written in-house; Hausa, Yoruba and Igbo are drafted by `npm run i18n:translate` into data/i18n/<lang>.json and must be reviewed before audio is generated. Keep each under 90 words, non-partisan, no dates or numbers that can change.",
+  "en": {
+    "pvc_collection": "To vote, you need your Permanent Voter Card, the PVC. If you have not collected it, go to the INEC office in your local government area, or the collection point announced for your ward. Take any photo ID you have and the slip you got when you registered, if you still have it. Collection is free. Nobody should ask you for money. Your Buddy can help you plan the trip.",
+    "find_unit": "Your polling unit is where you must vote. The code of your polling unit is printed on your PVC. To check where it is, send STATUS and the code to Waka Go on WhatsApp, or dial our USSD code and choose option two. Sometimes a polling unit moves. Your Buddy will tell you if yours has moved.",
+    "what_to_bring": "On election day, bring your PVC. You do not need anything else to vote. Bring water and something to sit on, because the queue can be long. Do not wear clothes or carry anything with a party logo. Phones are allowed, but do not take a picture of your ballot.",
+    "queue": "Join the queue at your polling unit early. The officials will check your PVC and your fingerprint or face on the BVAS machine. If you are elderly, pregnant or living with a disability, you can ask to go to the front of the queue. Stay calm and stay in the queue until you have voted.",
+    "rights": "Your vote is secret. Nobody can force you to show your ballot or vote for anyone. Do not take money or gifts for your vote. If you need help to vote because you cannot see or read, you may bring a person you trust. If something goes wrong at your polling unit, tell your Buddy or report it on Waka Go."
+  },
+  "pcm": {
+    "pvc_collection": "To vote, you need your PVC, your Permanent Voter Card. If you never collect am, go INEC office for your local government, or the place wey dem announce for your ward. Carry any ID wey you get, and the slip wey dem give you when you register, if you still get am. Collection na free. Nobody suppose collect money from you. Your Buddy fit help you plan how you go go.",
+    "find_unit": "Your polling unit na where you go vote. The code dey for your PVC. To check where e dey, send STATUS and the code give Waka Go for WhatsApp, or dial our USSD code and press two. Sometimes polling unit dey move. Your Buddy go tell you if your own don move.",
+    "what_to_bring": "For election day, carry your PVC. You no need any other thing to vote. Carry water and something to sit down, because queue fit long. No wear cloth or carry anything wey get party logo. You fit carry phone, but no snap your ballot.",
+    "queue": "Reach your polling unit early and join queue. Dem go check your PVC and your finger or face with the BVAS machine. If you be old person, pregnant woman or person wey get disability, you fit ask make dem put you for front. Calm down and stay for queue until you vote.",
+    "rights": "Your vote na secret. Nobody fit force you to show your ballot or vote for anybody. No collect money or gift for your vote. If you need help to vote because you no fit see or read, you fit bring person wey you trust. If anything spoil for your polling unit, tell your Buddy or report am for Waka Go."
+  }
+}

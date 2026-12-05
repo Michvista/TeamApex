@@ -42,10 +42,10 @@ Try the demo story. Africa's Talking callbacks carry a secret path token (`AT_WE
 # Corporal Bello (PIN 123456) taps "Voting don start" over USSD
 curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=a&phoneNumber=%2B2348051234567&text=6*123456*3*1'
 # a voter checks the unit over USSD (Pidgin, PU code digits only)
-curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=b&phoneNumber=%2B2348031234567&text=2*041901001'
+curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=b&phoneNumber=%2B2348031234567&text=2*041513001'
 # Mama Chioma ends her pairing with the release code her Buddy gave her
 curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=c&phoneNumber=%2B2348090000000&text=7*CHIOMA'
-curl localhost:4000/v1/units/04-19-01-001/status
+curl localhost:4000/v1/units/04-15-13-001/status
 ```
 
 ## Where each part of the Build Doc lives
@@ -83,8 +83,9 @@ curl localhost:4000/v1/units/04-19-01-001/status
 
 ## Before the pilot
 
-- Hausa, Yoruba and Igbo templates in `services/templates.ts` are **drafts** and need native-speaker review (§7.3).
-- Seed ward and PU codes are **synthetic**. Load INEC open data through `/v1/admin/import/*`.
+- Hausa, Yoruba and Igbo: `npm run i18n:translate` drafts translations with Groq into `backend/data/i18n/`. They are only used once a native speaker reviews them and sets `reviewedBy` (see `data/i18n/README.md`). Audio guides are spoken with YarnGPT (`tools/audio/`). WhatsApp voice notes are transcribed with Groq Whisper.
+- Load test results and capacity planning: `docs/load-test.md`.
+- Wards and polling units are **real INEC data** (`backend/data/inec/`, 177k units with GPS; see `SOURCES.md`). The seed loads Nnewi South and Nnewi North. `npm run import:inec -- --state <State>` loads any state. Ward statistics (registered voters, PVCs, turnout) and unit risk history in the seed are still **illustrative**: load INEC's official figures before the pilot.
 - The risk weights are hand-set placeholders until `npm run risk:train` is run on historical INEC data (§7.1).
 - WhatsApp templates in `docs/whatsapp-templates.md` must be approved in Meta Business Manager, and `WHATSAPP_TEMPLATE_LOCALES` set to the locale each was approved under.
 - Observer email alerts need `SMTP_URL`; without it they are logged.
