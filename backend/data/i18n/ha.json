@@ -21,6 +21,12 @@
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: {rider} - {item}. Ranar karshe {deadline}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
       }
     },
     "risk_alert": {
@@ -68,6 +74,12 @@
     "status_voting_started": {
       "wa": {
         "text": "An fara zaɓe a PU ɗinku! Lokaci ya yi da za ku je ku jefa kuri'arku.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: An fara zabe a PU dinka. Lokaci ya yi!",
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
@@ -124,6 +136,14 @@
       },
       "sms": {
         "text": "Lambar Waka Go dinka {code}. Za ta kare bayan minti 5.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "welcome": {
+      "wa": {
+        "text": "Barka da zuwa Waka Go! Mun gode da haɗa kai.\n\nYadda yake aiki:\n1. Zaɓi mutum ɗaya da ka sani wanda zai iya rashin yin zaɓe ba tare da taimako ba, kamar uwa, uba, kakanni ko makwabta. Muna kiransa Rider ɗinka.\n2. Ƙara shi a cikin manhajar Waka Go.\n3. Za mu aiko maka da matakai masu sauƙi anan don shirya shi, kamar tattara katin zaɓe (PVC).\n4. A ranar zaɓe, za mu sanar da kai lokacin da za ka kai shi yin zaɓe.\n\nIdan muka aiko da mataki, amsa 1 idan an gama ko 2 idan kana buƙatar taimako. Aika HELP don ganin wannan sake.",
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null

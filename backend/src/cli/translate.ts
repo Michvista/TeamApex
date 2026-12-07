@@ -72,7 +72,7 @@ async function main() {
       const batch = jobs.slice(i, i + 8);
       const input = batch.map((j) => ({ id: j.id, mode: j.mode === 'speech' ? 'wa' : j.mode, text: j.english }));
       const raw = await groqChat(system(lang), JSON.stringify({ items: input }), { json: true, maxTokens: 4000 });
-      const out = new Map(((JSON.parse(raw) as { items?: { id: string; text: string }[] }).items ?? []).map((x) => [x.id, x.text?.trim()]));
+      const out = new Map(((JSON.parse(raw) as { items?: { id: string; text: string }[] }).items ?? []).map((x) => [x.id, x.text?.replace(/[\u00a0\u202f\u2009\u200b]/g, ' ').normalize('NFC').trim()]));
       for (const j of batch) {
         const text = out.get(j.id);
         const problem = text ? check(j, text) : 'missing from model output';

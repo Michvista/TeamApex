@@ -132,7 +132,7 @@ describe('welcome message', () => {
       const t = renderTemplate('welcome', lang, 'whatsapp', {});
       expect(t).toMatch(/Rider/);
       expect(t).toMatch(/HELP/);
-      expect(t).toMatch(/Reply 1/);
+      expect(t).toMatch(/reply 1/i);
     }
   });
 });

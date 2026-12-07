@@ -15,6 +15,12 @@
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: {rider} - {item}. Oge ikpe {deadline}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
       }
     },
     "risk_alert": {
@@ -34,6 +40,12 @@
     "status_materials_arrived": {
       "wa": {
         "text": "Ngwaọrụ erutela na PU gị ({time}). Ntụrụndụ ga-amalite n’ọdịnihu, chere.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Ihe eruo na PU gi {time}. Chere.",
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
@@ -110,11 +122,37 @@
         "reviewedBy": null,
         "reviewedAt": null
       }
+    },
+    "welcome": {
+      "wa": {
+        "text": "Nnọọ na Waka Go! Daalụ maka ijikọta.\n\nOlee otú ọ si arụ ọrụ:\n1. Họrọ otu mmadụ ị ma na ọ nwere ike ịgaghị votu ma ọ bụrụ na enweghi enyemaka, dịka nne ma ọ bụ nna, nne nna ukwu ma ọ bụ onye agbata obi. Anyị na-akpọ ha Rider gị.\n2. Tinye ha n'ime ngwa Waka Go.\n3. Anyị ga-eziga gị nzọụkwụ dị mfe ebe a ka ha kwadebe, dịka ịnakọta kaadị votu ha (PVC).\n4. N'ụbọchị ntuli aka, anyị ga-agwa gị mgbe ị ga-ewere ha gaa votu.\n\nMgbe anyị zipụrụ nzọụkwụ, zaa 1 ma ọ bụrụ na emechaala ya ma ọ bụ 2 ma ọ bụrụ na ịchọrọ enyemaka. Zipụ HELP ka i hụ ya ọzọ.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Dalu maka ijikota! Horo otu onye ka o nyere votu (Rider gi) ma tinye ya na ngwa.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
     }
   },
   "statusLabels": {
     "problem": {
       "text": "Nsogbu akoro",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "materials_arrived": {
+      "text": "Ngwa eruola",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "voting_started": {
+      "text": "Ntuli aka amaliteela",
       "draftBy": "groq:openai/gpt-oss-120b",
       "reviewedBy": null,
       "reviewedAt": null
@@ -141,6 +179,12 @@
     },
     "queue": {
       "text": "Banye n’ahịrị n’ụlọ nzukọ votu gị n’oge mbụ. Ndị ọrụ ga‑elele PVC gị na mkpịsị aka ma ọ bụ ihu gị na igwe BVAS. Ọ bụrụ na ị bụ onye agadi, ime ime ma ọ bụ nwere nkwarụ, ị nwere ike rịọ ka e tinye gị n’ihu ahịrị. Nọgide jụụ ma nọ n’ahịrị ruo mgbe ị voturu.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "rights": {
+      "text": "Ntuli aka gị bụ nzuzo. Ọ dịghị onye nwere ike ịdọ gị aka ka i gosi votu gị ma ọ bụ votu onye ọ bụla. Ekwela ka e nyere gị ego ma ọ bụ onyinye maka votu gị. Ọ bụrụ na ịchọrọ enyemaka ka i nwee ike votu n’ihi na ị naghị ahụ ma ọ bụ gụọ, i nwere ike iburu onye ị tụkwasịrị obi. Ọ bụrụ na ihe mebiri na ebe ntuli aka gị, gwa Buddy gị ma ọ bụ kọọ ya na Waka Go.",
       "draftBy": "groq:openai/gpt-oss-120b",
       "reviewedBy": null,
       "reviewedAt": null

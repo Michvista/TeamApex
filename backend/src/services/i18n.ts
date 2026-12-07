@@ -6,6 +6,7 @@
  * replace the built-in text, and only if it keeps exactly the same
  * {placeholders} as the English original.
  */
+import { env } from '../config/env.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Language } from '@prisma/client';
@@ -37,7 +38,8 @@ export function loadLangFile(lang: TranslatedLang): LangFile | null {
   return JSON.parse(readFileSync(p, 'utf8')) as LangFile;
 }
 
-const isReviewed = (e: Entry | undefined): e is Entry => Boolean(e?.text && e.reviewedBy);
+/** Reviewed by a native speaker, or (staging demos only, I18N_USE_DRAFTS) any machine draft. */
+const isReviewed = (e: Entry | undefined): e is Entry => Boolean(e?.text && (e.reviewedBy || env.I18N_USE_DRAFTS));
 
 /** Reviewed text for one entry, or undefined. `english` guards the placeholders. */
 export function reviewedText(e: Entry | undefined, english: string): string | undefined {

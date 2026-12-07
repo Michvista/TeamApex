@@ -34,6 +34,11 @@ describe('production guard', () => {
 
   it('accepts a safe production config', () => expect(productionProblems(base)).toEqual([]));
 
+  it('allows unreviewed translations on staging only', () => {
+    expect(productionProblems({ ...base, I18N_USE_DRAFTS: true }).join('\n')).toMatch(/I18N_USE_DRAFTS/);
+    expect(productionProblems({ ...base, I18N_USE_DRAFTS: true, DEPLOY_ENV: 'staging' })).toEqual([]);
+  });
+
   it('refuses dev mode, placeholder keys and missing webhook secrets', () => {
     const p = productionProblems({ ...base, DEV_MODE: true, PHONE_ENC_KEY: '0'.repeat(64), WHATSAPP_TOKEN: 'tok', WHATSAPP_APP_SECRET: undefined, AT_WEBHOOK_TOKEN: undefined, JWT_SECRET: 'dev-only-change-me-dev-only-change-me' });
     expect(p.join('\n')).toMatch(/DEV_MODE/);

@@ -14,6 +14,8 @@ const schema = z.object({
   DEPLOY_ENV: z.enum(['production', 'staging']).default('production'),
   PORT: z.coerce.number().default(4000),
   /** Render sets RENDER_EXTERNAL_URL automatically */
+  /** Use machine-drafted ha/yo/ig translations before native-speaker review. Staging only (demos). */
+  I18N_USE_DRAFTS: bool.default('false'),
   /** The frontend's public address (sign-up link in WhatsApp replies). Unset: replies say "the Waka Go app". */
   WEB_APP_URL: z.string().url().optional(),
   PUBLIC_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
@@ -145,6 +147,7 @@ export function productionProblems(e: Env): string[] {
   if (e.WHATSAPP_PROVIDER === 'twilio' && e.TWILIO_ACCOUNT_SID && !e.TWILIO_AUTH_TOKEN) problems.push('TWILIO_AUTH_TOKEN is required with TWILIO_ACCOUNT_SID (it also verifies webhook signatures)');
   if (e.WHATSAPP_TOKEN && !e.WHATSAPP_APP_SECRET) problems.push('WHATSAPP_APP_SECRET is required when WHATSAPP_TOKEN is set (to verify webhook signatures)');
   if (e.WHATSAPP_TOKEN && e.WHATSAPP_VERIFY_TOKEN === 'wakago-verify') problems.push('WHATSAPP_VERIFY_TOKEN must not be the default');
+  if (e.I18N_USE_DRAFTS && e.DEPLOY_ENV !== 'staging') problems.push('I18N_USE_DRAFTS must be false in production: Hausa, Yoruba and Igbo text needs native-speaker review first');
   if (e.REDIS_TLS_INSECURE && e.DEPLOY_ENV !== 'staging') problems.push('REDIS_TLS_INSECURE must be false in production; set REDIS_TLS_CA to the provider CA instead');
   if (!e.AT_WEBHOOK_TOKEN || e.AT_WEBHOOK_TOKEN.length < 24) problems.push("AT_WEBHOOK_TOKEN (24+ chars) is required to authenticate Africa's Talking callbacks");
   return problems;

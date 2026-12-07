@@ -101,7 +101,7 @@
     },
     "stalled": {
       "wa": {
-        "text": "PU rẹ kò tíì bẹ̀rẹ̀. Ẹ̀yin kò ṣọ̀kan, a mọ̀. Dúró, a ó máa fún yín ní ìmúdájú. Ọ̀pọ̀ ìgbà, ohun máa ń lọ ní {time}.",
+        "text": "PU rẹ kò tíì bẹ̀rẹ̀. Ẹ̀yin kò ṣọ̀kan, a mọ̀. Dúró, a ó máa fún yín ní ìmúdájú. Ọ̀pọ̀ ìgbà, ohun máa ń lọ ní {time}.",
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
@@ -116,6 +116,12 @@
     "escalation": {
       "wa": {
         "text": "PU rẹ kò tíì bẹ̀rẹ̀. A ti kéde INEC àti àwọn alábòójútó tó ní àṣẹ ({time}). Dúró de.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: PU not started. INEC observers alerted {time}.",
         "draftBy": "groq:openai/gpt-oss-120b",
         "reviewedBy": null,
         "reviewedAt": null
@@ -134,11 +140,49 @@
         "reviewedBy": null,
         "reviewedAt": null
       }
+    },
+    "welcome": {
+      "wa": {
+        "text": "Kaabo si Waka Go! A dúpẹ́ fún ìdarapọ̀ rẹ.\n\nBá a ṣe ń ṣiṣẹ́:\n1. Yan ènìyàn kan tí o mọ̀ tí ó lè má dìbò láì ní ìrànlọ́wọ́, bíi òbí, bàbá ńlá tàbí aládùúgbò. A máa pè é ní Rider rẹ.\n2. Ṣàfikún un nínú ohun èlò Waka Go.\n3. A ó ránṣẹ́ sí ọ ní ìgbésẹ̀ tó rọrùn níbí láti mú kí ó ṣètò, bíi kíkó PVC rẹ̀.\n4. Ní ọjọ́ ìdìbò, a ó sọ fún ọ nígbà tí ó yẹ kí o mú un lọ síbẹ̀.\n\nNígbà tí a bá ránṣẹ́ ìgbésẹ̀, dáhùn 1 tí ó bá ti ṣe tàbí 2 tí o bá nílò ìrànlọ́wọ́. Ránṣẹ́ HELP láti rí i lẹ́ẹ̀kan síi.",
+        "draftBy": "groq:openai/gpt-oss-120b (fixed: dìbò, rẹ̀) (fixed: dìbò, rẹ̀)",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Thanks for joining! Pick one person to help vote (your Rider) and add them in the app.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
     }
   },
   "statusLabels": {
     "problem": {
       "text": "Iroyin isale",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "unknown": {
+      "text": "No update yet",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "materials_arrived": {
+      "text": "Materials have arrived",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "bvas_ok": {
+      "text": "BVAS is working",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "voting_started": {
+      "text": "Voting has started",
       "draftBy": "groq:openai/gpt-oss-120b",
       "reviewedBy": null,
       "reviewedAt": null
