@@ -43,6 +43,21 @@ Render generates these automatically, in the `wakago-config` environment group:
 - Verify token: the generated `WHATSAPP_VERIFY_TOKEN`
 - Subscribe to `messages`.
 
+## Current staging deploy (free tier)
+
+The live staging API is **https://wakago-api.onrender.com** (handoff page for the frontend: `/handoff`).
+It was created by hand rather than from the Blueprint, because the Render workspace is on the free plan and
+already uses its one free Postgres and one free Key Value:
+
+| Piece | Where | Notes |
+|---|---|---|
+| API (`wakago-api`) | Render, free plan, Ohio | Sleeps after 15 min idle; first request takes up to a minute. Auto-deploys from `main`. |
+| Postgres | Neon (us-east-2), direct endpoint | Use the host without `-pooler` (Prisma migrations need a direct connection) and drop `channel_binding`. |
+| Redis | Rumpty Cloud, database `/2` | `rediss://` with a private CA: set `REDIS_TLS_CA` to the provider's CA certificate (PEM; `\n` escapes are accepted). |
+
+Provider keys set: Africa's Talking (sandbox), Groq, Gemini. Not yet: WhatsApp, SMTP, Sentry.
+Before real voters, move to paid plans (no sleeping) using the Blueprint above.
+
 ## Staging vs production
 
 The Blueprint deploys **staging**: `DEPLOY_ENV=staging`, `DEV_MODE=true` (OTP codes come back in API responses, so the frontend can log in without SMS) and demo data. **Never put real voters on it.**
