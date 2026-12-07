@@ -20,6 +20,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY data ./data
+COPY public ./public
 COPY scripts ./scripts
 COPY package.json ./
 USER node

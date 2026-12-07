@@ -24,6 +24,10 @@ const schema = z.object({
 
   DATABASE_URL: z.string(),
   REDIS_URL: z.string().default('redis://localhost:6379'),
+  /** PEM of a private CA that signed the Redis server's TLS certificate (rediss:// on a managed provider). Literal \n is accepted. */
+  REDIS_TLS_CA: z.string().optional(),
+  /** Skip Redis TLS certificate checks. Staging only: refused in production unless DEPLOY_ENV=staging. */
+  REDIS_TLS_INSECURE: bool.default('false'),
 
   JWT_SECRET: z.string().min(16),
   /** Buddy / reporter token lifetime */
@@ -130,6 +134,7 @@ export function productionProblems(e: Env): string[] {
   // WhatsApp secrets are only needed once WhatsApp is switched on (without them inbound webhooks are refused)
   if (e.WHATSAPP_TOKEN && !e.WHATSAPP_APP_SECRET) problems.push('WHATSAPP_APP_SECRET is required when WHATSAPP_TOKEN is set (to verify webhook signatures)');
   if (e.WHATSAPP_TOKEN && e.WHATSAPP_VERIFY_TOKEN === 'wakago-verify') problems.push('WHATSAPP_VERIFY_TOKEN must not be the default');
+  if (e.REDIS_TLS_INSECURE && e.DEPLOY_ENV !== 'staging') problems.push('REDIS_TLS_INSECURE must be false in production; set REDIS_TLS_CA to the provider CA instead');
   if (!e.AT_WEBHOOK_TOKEN || e.AT_WEBHOOK_TOKEN.length < 24) problems.push("AT_WEBHOOK_TOKEN (24+ chars) is required to authenticate Africa's Talking callbacks");
   return problems;
 }

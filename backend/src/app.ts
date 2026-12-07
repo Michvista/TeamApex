@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { fileURLToPath } from 'node:url';
 import { Prisma } from '@prisma/client';
 import { corsOrigins, env } from './config/env.js';
 import { attachPrincipal } from './lib/auth.js';
@@ -53,6 +54,12 @@ export function createApp() {
   v1.use('/', publicRouter);
   app.use('/v1', v1);
   app.use('/webhooks', webhookRouter);
+
+  // Developer handoff page for the frontend team. It lists demo logins, so it is only served off production.
+  if (env.NODE_ENV !== 'production' || env.DEPLOY_ENV === 'staging') {
+    app.use('/handoff', express.static(fileURLToPath(new URL('../public/handoff', import.meta.url))));
+    app.get('/', (_req, res) => res.redirect('/handoff/'));
+  }
 
   app.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } }));
 

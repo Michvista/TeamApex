@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waka Go API Handoff</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="handoff.css">
+<script src="handoff.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Waka Go · backend handoff for the frontend</p>
+    <h1>Everything you need to build against the API</h1>
+    <div class="base">
+      <span class="label">Base URL</span>
+      <code id="base-url">…</code>
+      <button class="copy" data-copy-from="base-url" type="button">Copy</button>
+      <span id="health" class="pill pill-wait">checking…</span>
+    </div>
+    <p class="note">This is the <strong>staging</strong> server: demo data, and login codes come back in the API response, so you never need a real SMS. It runs on Render's free plan, so after 15 minutes idle <strong>the first request can take up to a minute</strong> while it wakes up.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<nav class="toc" aria-label="Contents">
+  <a href="#start">Start here</a>
+  <a href="#accounts">Demo logins</a>
+  <a href="#screens">Screens → endpoints</a>
+  <a href="#rules">Rules that matter</a>
+  <a href="#try">Try it live</a>
+  <a href="#local">Run it locally</a>
+</nav>
+
+<section id="start">
+  <h2>1. Start here</h2>
+  <ol class="steps">
+    <li><strong>Everything is JSON under <code>/v1</code>.</strong> Public endpoints (Gap Map, units, report cards) need no login.</li>
+    <li><strong>Log in with a phone number and a one-time code.</strong> Request a code, then verify it with who the user is (<code>buddy</code>, <code>reporter</code> or <code>staff</code>). On staging the code is in the response as <code>devCode</code>.</li>
+    <li><strong>Send the token on every call:</strong> <code>Authorization: Bearer &lt;token&gt;</code>.</li>
+    <li><strong>Tell the backend your frontend's URL</strong> (e.g. your Vercel URL) so it's added to CORS. <code>http://localhost:5173</code> and <code>http://localhost:3000</code> already work.</li>
+  </ol>
+
+  <h3>Login in 10 lines</h3>
+<pre><code id="login-snippet">const API = '<span class="js-base">https://…</span>';
+
+// 1. ask for a code (staging returns it as devCode)
+const r1 = await fetch(`${API}/v1/auth/otp/request`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ phone: '08031234567' }),
+}).then(r => r.json());
+
+// 2. verify it as a Buddy, get a token
+const { token, registered } = await fetch(`${API}/v1/auth/otp/verify`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ phone: '08031234567', code: r1.devCode, as: 'buddy' }),
+}).then(r => r.json());
+
+// 3. use it
+const me = await fetch(`${API}/v1/buddies/me`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());</code></pre>
+  <button class="copy" data-copy-from="login-snippet" type="button">Copy snippet</button>
+
+  <p>A <strong>new</strong> Buddy (a phone that isn't registered) gets <code>registered: false</code> and a 30-minute token that can only call <code>POST /v1/buddies</code> (the sign-up form). Show the data-processing notice first: <code>consent</code> must be <code>true</code>.</p>
+</section>
+
+<section id="accounts">
+  <h2>2. Demo logins</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Who</th><th>Phone</th><th><code>as</code></th><th>What you'll see</th></tr></thead>
+    <tbody>
+      <tr><td>Emeka (Buddy)</td><td><code>08031234567</code></td><td><code>buddy</code></td><td>Paired with Rider "Mama Chioma" (no PVC yet), checklist, briefing</td></tr>
+      <tr><td>Corporal Bello (field reporter)</td><td><code>08051234567</code></td><td><code>reporter</code></td><td>Election-day tracker for unit <code>04-15-13-001</code>. USSD PIN <code>123456</code></td></tr>
+      <tr><td>Demo admin</td><td><code>08000000001</code></td><td><code>staff</code></td><td>Full staff dashboard</td></tr>
+      <tr><td>Demo CSO desk</td><td><code>08000000002</code></td><td><code>staff</code></td><td>Dashboard as a civil-society partner</td></tr>
+      <tr><td>Any other number</td><td>e.g. <code>08061112222</code></td><td><code>buddy</code></td><td>The sign-up flow</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The demo story is set in <strong>Ukpor I ward</strong> (<code>04-15-13</code>, Nnewi South, Anambra), which starts <span class="band red">red</span>. Polling units are the real 615 INEC units of Nnewi South and Nnewi North; ward statistics are illustrative.</p>
+</section>
+
+<section id="screens">
+  <h2>3. Screens → endpoints</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Screen</th><th>Endpoints</th><th>Login</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Login</strong></td><td><code>POST /v1/auth/otp/request</code>, <code>POST /v1/auth/otp/verify</code>, <code>GET /v1/auth/me</code></td><td>none</td></tr>
+      <tr><td><strong>Buddy sign-up</strong></td><td><code>GET /v1/gapmap/wards</code> + <code>GET /v1/units?wardCode=</code> (pickers), <code>POST /v1/buddies</code></td><td>phone token</td></tr>
+      <tr><td><strong>Buddy home / profile</strong></td><td><code>GET</code> · <code>PATCH</code> · <code>DELETE /v1/buddies/me</code></td><td>buddy</td></tr>
+      <tr><td><strong>Add / manage Rider</strong></td><td><code>GET</code> · <code>POST /v1/buddies/me/riders</code>, <code>PATCH</code> · <code>DELETE /v1/buddies/me/riders/:id</code></td><td>buddy</td></tr>
+      <tr><td><strong>Checklist</strong></td><td><code>POST /v1/buddies/me/checklist/:itemId</code> <code>{ action: "done" | "escalate" }</code></td><td>buddy</td></tr>
+      <tr><td><strong>Election-day briefing</strong></td><td><code>GET /v1/buddies/me/briefing</code></td><td>buddy</td></tr>
+      <tr><td><strong>Messages</strong></td><td><code>GET /v1/buddies/me/nudges</code></td><td>buddy</td></tr>
+      <tr><td><strong>Gap Map</strong></td><td><code>GET /v1/gapmap/wards.geojson</code> (Leaflet), <code>GET /v1/gapmap/summary</code>, <code>GET /v1/gapmap/wards/:code</code></td><td>none</td></tr>
+      <tr><td><strong>Polling unit page</strong></td><td><code>GET /v1/units/:code</code>, poll <code>GET /v1/units/:code/status</code> every 30–60 s</td><td>none</td></tr>
+      <tr><td><strong>Ward Report Card</strong></td><td><code>GET /v1/reports/wards/:code</code>, share image <code>/v1/reports/wards/:code/card.svg</code>, list <code>GET /v1/reports/wards</code></td><td>none</td></tr>
+      <tr><td><strong>Audio guides</strong></td><td><code>GET /v1/media?topic=&amp;language=&amp;kind=audio</code></td><td>none</td></tr>
+      <tr><td><strong>Reporter tracker</strong> (offline-first PWA)</td><td><code>GET /v1/tracker/me</code>, <code>POST /v1/tracker/taps</code>, <code>POST /v1/tracker/sync</code></td><td>reporter</td></tr>
+      <tr><td><strong>Staff dashboard</strong></td><td><code>GET /v1/admin/dashboard</code>, <code>/v1/admin/escalations</code>, <code>/v1/admin/reporters</code>, <code>/v1/admin/assists</code>, <code>/v1/admin/elections</code> …</td><td>staff</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Full request and response shapes: <a href="https://github.com/michvista/teamapex/blob/main/docs/API.md"><code>docs/API.md</code> in the repo</a>.</p>
+</section>
+
+<section id="rules">
+  <h2>4. Rules that matter</h2>
+  <div class="cards">
+    <article class="card">
+      <h3>Errors</h3>
+      <p>Always <code>{ "error": { "code", "message", "details"? } }</code>. Codes: <code>bad_request</code> 400 (form errors in <code>details.fieldErrors</code>), <code>unauthorized</code> 401, <code>forbidden</code> 403, <code>not_found</code> 404, <code>conflict</code> 409, <code>rate_limited</code> 429, <code>internal</code> 500.</p>
+    </article>
+    <article class="card">
+      <h3>Colours</h3>
+      <p>Bands are <span class="band red">red</span> <span class="band amber">amber</span> <span class="band green">green</span>. Readiness and report cards: higher is better. <strong>Risk: higher is worse.</strong> On the Gap Map, fill wards by <code>readinessBand</code> and show <code>riskBand</code> as a second layer (hatching or border).</p>
+    </article>
+    <article class="card">
+      <h3>Stale status</h3>
+      <p>When a unit status has <code>stale: true</code>, show <strong>"Last confirmed at [time]"</strong> instead of a live status. Never present old data as live.</p>
+    </article>
+    <article class="card">
+      <h3>Times &amp; languages</h3>
+      <p>Times are ISO-8601 UTC; display in <code>Africa/Lagos</code> (WAT). Languages: <code>en</code>, <code>pcm</code> (Pidgin), <code>ha</code>, <code>yo</code>, <code>ig</code>.</p>
+    </article>
+    <article class="card">
+      <h3>Offline tracker</h3>
+      <p>Reporter taps must work offline. Queue failed taps in IndexedDB with <code>clientTimestamp</code> and a unique <code>clientId</code> (<code>crypto.randomUUID()</code>), then send them to <code>/v1/tracker/sync</code>. Replays are safe; taps older than 6 h are rejected.</p>
+    </article>
+    <article class="card">
+      <h3>Limits</h3>
+      <p>3 login codes per phone per 10 min. 300 API calls per minute per IP. A Buddy has one Rider by default (409 if they try to add more).</p>
+    </article>
+  </div>
+</section>
+
+<section id="try">
+  <h2>5. Try it live</h2>
+  <p>These call this server from your browser. Nothing here needs a login.</p>
+  <div class="try-buttons">
+    <button type="button" data-try="/health">Health</button>
+    <button type="button" data-try="/v1/elections/active">Active election</button>
+    <button type="button" data-try="/v1/gapmap/summary">Gap Map summary</button>
+    <button type="button" data-try="/v1/gapmap/wards/04-15-13">Ward 04-15-13</button>
+    <button type="button" data-try="/v1/units/04-15-13-001/status">Unit status</button>
+    <button type="button" data-try="/v1/reports/wards/04-15-13">Report card</button>
+  </div>
+  <div class="try-out">
+    <div class="try-head"><code id="try-url">Pick a request above</code><span id="try-status"></span></div>
+    <pre><code id="try-body"></code></pre>
+  </div>
+  <p class="img-demo"><span>Report card share image (<code>card.svg</code>):</span><img src="../v1/reports/wards/04-15-13/card.svg" alt="Ward Report Card share image for Ukpor I" loading="lazy" width="600" height="315"></p>
+</section>
+
+<section id="local">
+  <h2>6. Run the backend locally (optional)</h2>
+  <p>Only if you want to work offline. You need Docker.</p>
+<pre><code id="local-snippet">git clone https://github.com/michvista/teamapex && cd teamapex
+docker compose up -d postgres redis
+cd backend && cp .env.example .env && npm install
+npx prisma migrate deploy && npm run db:seed
+npm run dev          # API on http://localhost:4000</code></pre>
+  <button class="copy" data-copy-from="local-snippet" type="button">Copy</button>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>Questions about the API: ask Michelle. This page is served by the staging API and isn't served in production.</p>
+</footer>
+</body>
+</html>
