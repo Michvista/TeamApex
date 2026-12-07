@@ -1,0 +1,173 @@
+{
+  "language": "yo",
+  "templates": {
+    "checklist_intro": {
+      "wa": {
+        "text": "Ẹ ṣé fún mímú {rider} wá! Igbésẹ àkọ́kọ́: {item}. Dáhùn nígbà tí o bá parí.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Ese fun mu {rider}. Igbese 1: {item}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "reminder": {
+      "wa": {
+        "text": "Ìrántí fún {rider}: {item}. Àkókò tó kù ni {deadline}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: {rider} - {item}. Akoko {deadline}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "risk_alert": {
+      "wa": {
+        "text": "Ewu ibùdó ìdìbò fún {rider} jẹ́ {score}/100: {reasons}. Lọ́ọ́rẹ́rẹ́, ṣáájú {arrival}, kí o sì mú {bring}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: ewu PU {score}/100. Lo si {arrival}. Mu PVC.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_materials_arrived": {
+      "wa": {
+        "text": "Àwọn ohun èlò ti dé sí PU rẹ ({time}). Ìdìbò yóò bẹ̀rẹ̀ laipẹ́, dúró de.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Ohun elo de si PU re {time}. Du ro.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_bvas_ok": {
+      "wa": {
+        "text": "BVAS ń ṣiṣẹ́ ní PU rẹ ({time}). Ìdìbò ń bọ́ láti bẹ̀rẹ̀.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: BVAS working at your PU {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_voting_started": {
+      "wa": {
+        "text": "Ìdìbò ti bẹ̀rẹ̀ ní PU rẹ! Àkókò láti lọ kí o sì dibò.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Voting has started at your PU. Time to go!",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_problem": {
+      "wa": {
+        "text": "Ìṣòro kan ni a ròyìn ní PU rẹ ({time}) tí àwọn alátìlẹ́yìn ti gba ìkìlọ̀. Dúró ṣinṣin kí o sì dúró de ìmúdájú.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Problem reported at your PU {time}. Wait for update.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "stalled": {
+      "wa": {
+        "text": "PU rẹ kò tíì bẹ̀rẹ̀. Ẹ̀yin kò ṣọ̀kan, a mọ̀. Dúró, a ó máa fún yín ní ìmúdájú. Ọ̀pọ̀ ìgbà, ohun máa ń lọ ní {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: PU not started yet. We know. Hold on till {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "escalation": {
+      "wa": {
+        "text": "PU rẹ kò tíì bẹ̀rẹ̀. A ti kéde INEC àti àwọn alábòójútó tó ní àṣẹ ({time}). Dúró de.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "otp": {
+      "wa": {
+        "text": "Kóòdù Waka Go rẹ ni {code}. Ó máa parí ní iṣẹ́ju márùn-ún.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Koodu Waka Go re ni {code}. O pari ninu iseju 5.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    }
+  },
+  "statusLabels": {
+    "problem": {
+      "text": "Iroyin isale",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    }
+  },
+  "audioGuides": {
+    "pvc_collection": {
+      "text": "Láti dibò, o nílò Permanent Voter Card rẹ, PVC. Bí o kò bá tíì gba, lọ sí ọ́fíìsì INEC ní agbègbè ìjọba àgbègbè rẹ, tàbí ibùdó ìkójọ tí wọ́n sọ fún ẹ̀ka rẹ. Mú ID fọ́tò kankan tí o ní àti ìwé ìforúkọsílẹ̀ tí o gba, bí o bá ní í. Ìkójọ jẹ́ ọ̀fẹ́. Kò sí ẹnikẹ́ni tó lè béèrè owó. Buddy rẹ lè ràn ọ́ lọ́wọ́ láti ṣètò ìrìnàjò náà.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "find_unit": {
+      "text": "Ẹ̀ka ìdìbò rẹ ni ibì kan tí o máa dibò. Kóòdù ẹ̀ka rẹ wà lórí PVC rẹ. Láti mọ ibì tí ó wà, fi STATUS ránṣẹ́ pẹ̀lú kóòdù sí Waka Go lórí WhatsApp, tàbí pè USSD wa, kí o sì yan aṣàyàn kejì. Nígbà míì, ẹ̀ka ìdìbò lè rọ̀pò. Buddy rẹ yóò sọ fún ọ bí ó bá ti rọ̀pò.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "what_to_bring": {
+      "text": "Lọ́jọ́ ìdìbò, mú PVC rẹ wá. Kò sí ohun míì tí o nílò láti dibò. Mú omi àti ohun tí o lè jókòó lórí, nítorí pé ìtẹ̀sí lè pẹ́. Má wọ aṣọ tí ó ní àpẹẹrẹ ẹgbẹ́ kan, má sì mú ohun tí ó ní àmi ẹgbẹ́. Fóònù wà láàyè, ṣùgbọ́n má ya fọ́tò ballot rẹ.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "queue": {
+      "text": "Darapọ̀ mọ́ ìtẹ̀sí ní ẹ̀ka ìdìbò rẹ ní kutukutu. Àwọn oṣiṣẹ́ yóò ṣàyẹ̀wò PVC rẹ àti àfọwọ́kọ tàbí ojú rẹ lórí ẹrọ BVAS. Bí o bá jẹ́ agbalagba, oyún, tàbí ní àìlera, o lè béèrè kí wọ́n fi ọ́ sí iwájú ìtẹ̀sí. Dúró ṣinṣin, kí o sì wà nínú ìtẹ̀sí títí tí o fi dibò.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    }
+  }
+}

@@ -16,7 +16,7 @@ export type TranslatedLang = (typeof TRANSLATED_LANGS)[number];
 
 export interface Entry {
   text: string;
-  /** machine source, e.g. "groq:llama-3.3-70b-versatile" */
+  /** machine source, e.g. "groq:openai/gpt-oss-120b" */
   draftBy?: string;
   /** name of the native-speaker reviewer; null/absent = draft, not used */
   reviewedBy?: string | null;

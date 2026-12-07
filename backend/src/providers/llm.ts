@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { groqModelParams } from './groq.js';
 import { recordLlm } from '../lib/llmHealth.js';
 import { logger } from '../lib/logger.js';
 
@@ -47,9 +48,8 @@ async function groq(system: string, user: string): Promise<string> {
       signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
       body: JSON.stringify({
-        model: env.GROQ_MODEL,
+        ...groqModelParams(env.GROQ_MODEL, 160),
         temperature: 0.4,
-        max_tokens: 160,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },

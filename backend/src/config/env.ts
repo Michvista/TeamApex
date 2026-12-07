@@ -60,9 +60,9 @@ const schema = z.object({
   /** "-latest" alias tracks Google's current Flash model; pin a dated id if you need stability */
   GEMINI_MODEL: z.string().default('gemini-flash-latest'),
   GROQ_API_KEY: z.string().optional(),
-  GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
   /** model for offline translation drafts (npm run i18n:translate) */
-  GROQ_TRANSLATE_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  GROQ_TRANSLATE_MODEL: z.string().default('openai/gpt-oss-120b'),
   /** speech-to-text model for WhatsApp voice notes */
   GROQ_STT_MODEL: z.string().default('whisper-large-v3'),
   VOICE_NOTES_ENABLED: z

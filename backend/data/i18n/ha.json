@@ -1,0 +1,197 @@
+{
+  "language": "ha",
+  "templates": {
+    "checklist_intro": {
+      "wa": {
+        "text": "Mũn gõde dã kówo {rider}! Mátáki nà fírstá: {item}. Ámsa ínà áŋgá.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Mun gode da kawo {rider}. Mataki 1: {item}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "reminder": {
+      "wa": {
+        "text": "Túnátárwá gã {rider}: {item}. Ránár ƙárshe {deadline}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "risk_alert": {
+      "wa": {
+        "text": "Hádárín ƙúngiyár zábé gã {rider} shíná {score}/100: {reasons}. Jé dá wúri, kánón {arrival}, ká kówo {bring}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Hadarin PU {score}/100. Je kafin {arrival}. Ka kawo PVC.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_materials_arrived": {
+      "wa": {
+        "text": "Káyan áƙí sún ísó á PU ɗínkú ({time}). Zá á fárá zábé nán bá dá dádéwá bá, kú jírá.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: Kayan aiki sun iso a PU {time}. Ku jira.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_bvas_ok": {
+      "wa": {
+        "text": "BVAS na aiki a PU ɗinku ({time}). Za a fara zaɓe nan ba da daɗewa ba.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: BVAS na aiki a PU dinka {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_voting_started": {
+      "wa": {
+        "text": "An fara zaɓe a PU ɗinku! Lokaci ya yi da za ku je ku jefa kuri'arku.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "status_problem": {
+      "wa": {
+        "text": "An samu matsala a PU ɗinku ({time}) kuma an sanar da masu sa ido. Ku kasance cikin nutsuwa ku jira sabuntawa.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: An samu matsala a PU dinka {time}. Jira sabuntawa.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "stalled": {
+      "wa": {
+        "text": "PU ɗinku bai fara ba tukuna. Ba ku kaɗai ba, mun sani. Ku jira, za mu sabunta ku. Abu yawanci yana faruwa kafin {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: PU bai fara ba tukuna. Mun sani. Jira har {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "escalation": {
+      "wa": {
+        "text": "PU ɗinka bai fara ba. Mun sanar da INEC da masu sa ido da aka amince da su ({time}). Ka jira.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Waka Go: PU bai fara. An sanar da masu sa ido na INEC {time}.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    },
+    "otp": {
+      "wa": {
+        "text": "Lambar Waka Go ɗinka {code}. Za ta ƙare bayan mintuna 5.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      },
+      "sms": {
+        "text": "Lambar Waka Go dinka {code}. Za ta kare bayan minti 5.",
+        "draftBy": "groq:openai/gpt-oss-120b",
+        "reviewedBy": null,
+        "reviewedAt": null
+      }
+    }
+  },
+  "statusLabels": {
+    "unknown": {
+      "text": "Babu sabuntawa tukuna",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "materials_arrived": {
+      "text": "Kayan aiki sun iso",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "bvas_ok": {
+      "text": "BVAS na aiki",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "voting_started": {
+      "text": "Zaben ya fara",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "problem": {
+      "text": "An ba da rahoto matsala",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    }
+  },
+  "audioGuides": {
+    "pvc_collection": {
+      "text": "Don yin zaɓe, kana buƙatar Permanent Voter Card ɗinka, wato PVC. Idan ba ka karɓi shi ba, je ofishin INEC a ƙaramar hukumar ka, ko wurin da aka sanar da shi don ƙauyen ka. Ka ɗauki kowanne takardar shaida na hoto da kake da shi da takardar da aka ba ka lokacin rijista, idan har ka riƙe ta. Karɓar PVC kyauta ne. Ba wanda ya kamata ya tambaye ka kuɗi. Buddy ɗinka zai iya taimaka maka shirya tafiyar.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "find_unit": {
+      "text": "Wurin zauren zaɓe (polling unit) shine inda za ka yi zaɓe. Lambar zauren zaɓen ka an buga ta a PVC ɗinka. Don duba inda yake, aiko da STATUS da lambar zuwa Waka Go a WhatsApp, ko kira lambar USSD ɗin mu ka zaɓi zaɓi na biyu. Wani lokaci zauren zaɓe na iya motsawa. Buddy ɗinka zai sanar da kai idan na ka ya motsa.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "what_to_bring": {
+      "text": "A ranar zaɓe, ka kawo PVC ɗinka. Ba ka buƙatar wani abu daban don yin zaɓe. Ka kawo ruwa da wani abu da za ka zauna a kai, domin layin na iya ɗaukar lokaci mai tsawo. Kada ka sa tufafi ko ɗauki wani abu da tambarin jamʹa. Ana ba da izinin wayoyi, amma kada ka ɗauki hoto na kuri’ar ka.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "queue": {
+      "text": "Ka shiga layi a zauren zaɓen ka da wuri. Ma’aikatan za su duba PVC ɗinka da sawun yatsu ko fuska a na’urar BVAS. Idan kai tsoho ne, ɗauki ciki, ko kana da nakasa, za ka iya neman a ba ka fifiko a gaban layi. Ka kasance cikin natsuwa kuma ka ci gaba da kasancewa a layi har ka kammala zaɓe.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "rights": {
+      "text": "Zaɓen ka sirri ne. Babu wanda zai tilasta ka nuna kuri’a ko ka zaɓi wani. Kada ka karɓi kuɗi ko kyaututtuka don zaɓen ka. Idan kana buƙatar taimako don yin zaɓe saboda ba ka iya gani ko karatu, za ka iya kawo mutumin da ka amince da shi. Idan wani abu ya faru a zauren zaɓen ka, ka sanar da Buddy ɗinka ko ka ba da rahoto a Waka Go.",
+      "draftBy": "groq:openai/gpt-oss-120b",
+      "reviewedBy": null,
+      "reviewedAt": null
+    }
+  }
+}
