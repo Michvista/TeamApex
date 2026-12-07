@@ -363,6 +363,8 @@ model Nudge {
   generatedBy   String       @default("template")
   /// Meta template used (sent outside the 24h customer-service window)
   templateName  String?
+  /// SMS version of this message, sent if WhatsApp never delivers it
+  smsText       String?
   providerMsgId String?      @unique
   error         String?
   createdAt     DateTime     @default(now())

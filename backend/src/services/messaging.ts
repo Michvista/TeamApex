@@ -94,6 +94,7 @@ async function deliver(job: DeliverJob, now: Date): Promise<Nudge | null> {
       channel: 'whatsapp',
       generatedBy,
       templateName,
+      smsText: renderTemplate(job.templateKey, buddy.languagePref, 'sms', job.facts),
       ...(res.ok ? { state: 'sent', sentAt: now, providerMsgId: res.providerMsgId } : { state: 'failed', error: res.error }),
     },
   });
@@ -116,9 +117,10 @@ export async function sendSmsFallback(nudgeId: string, original?: DeliverJob): P
   if (claimed.count === 0) return null;
   const nudge = await prisma.nudge.findUniqueOrThrow({ where: { id: nudgeId }, include: { buddy: true } });
 
+  // the SMS version saved at send time; older rows without one fall back to the first sentence
   const text = original
     ? renderTemplate(original.templateKey, nudge.language, 'sms', original.facts)
-    : fitSms(`Waka Go: ${nudge.content.split(/(?<=[.!?])\s/)[0] ?? nudge.content}`);
+    : (nudge.smsText ?? fitSms(`Waka Go: ${nudge.content.split(/(?<=[.!?])\s/)[0] ?? nudge.content}`));
 
   const res = await sendSms(decrypt(nudge.buddy.phoneEnc), text);
   return prisma.nudge.create({

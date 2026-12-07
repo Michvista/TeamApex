@@ -1,0 +1,1 @@
+ALTER TABLE "Nudge" ADD COLUMN "smsText" TEXT;

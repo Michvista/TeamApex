@@ -289,6 +289,9 @@ describe('delivery tracking and SMS fallback', () => {
     const sms = await sendSmsFallback(b!.id);
     expect(sms!.channel).toBe('sms');
     expect(sms!.content.length).toBeLessThanOrEqual(160);
+    // the full SMS version saved at send time, not just the first sentence of the WhatsApp text
+    expect(b!.smsText).toBeTruthy();
+    expect(sms!.content).toBe(b!.smsText);
     expect((await prisma.nudge.findUniqueOrThrow({ where: { id: b!.id } })).state).toBe('fell_back');
   });
 });
