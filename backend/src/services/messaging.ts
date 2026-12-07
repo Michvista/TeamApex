@@ -81,7 +81,7 @@ async function deliver(job: DeliverJob, now: Date): Promise<Nudge | null> {
     templateName = t.name;
     generatedBy = 'template';
     content = renderTemplate(job.templateKey, buddy.languagePref, 'whatsapp', job.facts);
-    res = await sendWhatsAppTemplate(phone, t.name, t.languageCode, templateParams(t.vars, job.facts), t.buttons.length ? (job.buttons ?? []).map((b) => b.id) : []);
+    res = await sendWhatsAppTemplate(phone, t.name, t.languageCode, templateParams(t.vars, job.facts), t.buttons.length ? (job.buttons ?? []).map((b) => b.id) : [], content);
   }
 
   const nudge = await prisma.nudge.create({

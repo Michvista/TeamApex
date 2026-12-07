@@ -43,6 +43,17 @@ Render generates these automatically, in the `wakago-config` environment group:
 - Verify token: the generated `WHATSAPP_VERIFY_TOKEN`
 - Subscribe to `messages`.
 
+**WhatsApp through Twilio** (instead of Meta directly; set `WHATSAPP_PROVIDER=twilio`):
+
+- Env: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` (`+14155238886` for the sandbox).
+- Twilio Console → Messaging → Try it out → WhatsApp sandbox settings → "When a message comes in":
+  `https://<service>.onrender.com/webhooks/twilio/whatsapp` (POST). Delivery receipts come back by themselves.
+- Sandbox: each tester first sends `join <your-sandbox-word>` to the sandbox number from WhatsApp.
+- Buttons are sent as numbered options ("Reply 1: Done"). For a production sender, create the templates in
+  `docs/whatsapp-templates.md` as Twilio Content templates, get them approved, and list their SIDs in
+  `TWILIO_CONTENT_SIDS` as JSON (`{"wakago_reminder_en": "HX..."}`). Give quick-reply buttons the ids `1`, `2`.
+- Twilio waits 15 s for the webhook. On Render's free plan the first message after the service has slept can time out.
+
 ## Current staging deploy (free tier)
 
 The live staging API is **https://wakago-api.onrender.com** (handoff page for the frontend: `/handoff`).
@@ -55,7 +66,7 @@ already uses its one free Postgres and one free Key Value:
 | Postgres | Neon (us-east-2), direct endpoint | Use the host without `-pooler` (Prisma migrations need a direct connection) and drop `channel_binding`. |
 | Redis | Rumpty Cloud, database `/2` | `rediss://` with a private CA: set `REDIS_TLS_CA` to the provider's CA certificate (PEM; `\n` escapes are accepted). |
 
-Provider keys set: Africa's Talking (sandbox), Groq, Gemini. Not yet: WhatsApp, SMTP, Sentry.
+Provider keys set: Africa's Talking (sandbox), Groq, Gemini. `WHATSAPP_PROVIDER=twilio` is set; the Twilio keys are not yet. Not yet: SMTP, Sentry.
 Before real voters, move to paid plans (no sleeping) using the Blueprint above.
 
 ## Staging vs production

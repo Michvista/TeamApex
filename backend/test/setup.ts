@@ -13,3 +13,6 @@ delete process.env.AT_API_KEY;
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15';
 process.env.OTP_IP_LIMIT = '1000';
 process.env.OTP_DAILY_BUDGET = '1000';
+delete process.env.TWILIO_ACCOUNT_SID;
+delete process.env.TWILIO_AUTH_TOKEN;
+delete process.env.WHATSAPP_PROVIDER;

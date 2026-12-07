@@ -16,6 +16,7 @@ import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
 import { groqConfigured, transcribe } from '../providers/groq.js';
+import { resolveNumberedReply, verifyTwilioSignature } from '../providers/twilioWhatsapp.js';
 import { downloadWhatsAppMedia, sendWhatsAppText, verifyWebhookSignature, whatsappConfigured } from '../providers/whatsapp.js';
 import { enqueueInbound } from '../queues/index.js';
 import { updateChecklistItem } from '../services/buddy.js';
@@ -41,6 +42,7 @@ export interface WaMessage {
   text?: { body: string };
   interactive?: { button_reply?: { id: string }; list_reply?: { id: string } };
   button?: { payload: string };
+  /** Meta media id, or with Twilio the MediaUrl */
   audio?: { id: string; mime_type?: string; voice?: boolean };
 }
 interface WaStatus {
@@ -60,6 +62,45 @@ webhookRouter.post('/whatsapp', async (req: Request & { rawBody?: Buffer }, res)
     }
   }
   res.sendStatus(200);
+});
+
+// ---- WhatsApp via Twilio (WHATSAPP_PROVIDER=twilio) ----------------------------------------
+/** Twilio signs the exact public URL it called, so rebuild it from PUBLIC_BASE_URL. */
+const twilioUrl = (req: Request) => `${env.PUBLIC_BASE_URL.replace(/\/$/, '')}${req.originalUrl}`;
+const twilioOk = (req: Request) => verifyTwilioSignature(twilioUrl(req), req.body ?? {}, req.header('x-twilio-signature'));
+
+/** Twilio's form fields → the Meta-shaped message the rest of the app handles. */
+export function fromTwilio(b: Record<string, string>): WaMessage | null {
+  const from = (b.From ?? '').replace(/^whatsapp:\+?/, '');
+  if (!/^\d{8,15}$/.test(from) || !b.MessageSid) return null;
+  const mime = b.MediaContentType0 ?? '';
+  const isAudio = Number(b.NumMedia ?? 0) > 0 && mime.startsWith('audio/') && !!b.MediaUrl0;
+  return {
+    from,
+    id: b.MessageSid,
+    type: isAudio ? 'audio' : b.ButtonPayload ? 'button' : 'text',
+    timestamp: String(Math.floor(Date.now() / 1000)),
+    text: { body: b.Body ?? '' },
+    ...(b.ButtonPayload ? { button: { payload: b.ButtonPayload } } : {}),
+    ...(isAudio ? { audio: { id: b.MediaUrl0!, mime_type: mime, voice: true } } : {}),
+  };
+}
+
+const TWILIO_STATUS: Record<string, WaStatus['status'] | undefined> = { sent: 'sent', delivered: 'delivered', read: 'read', failed: 'failed', undelivered: 'failed' };
+
+webhookRouter.post('/twilio/whatsapp', async (req, res) => {
+  if (!twilioOk(req)) return res.sendStatus(401);
+  const m = fromTwilio(req.body ?? {});
+  if (m) await enqueueInbound({ kind: 'message', message: m });
+  res.type('text/xml').send('<Response/>'); // empty TwiML: replies are sent through the API
+});
+
+webhookRouter.post('/twilio/whatsapp/status', async (req, res) => {
+  if (!twilioOk(req)) return res.sendStatus(401);
+  const b = (req.body ?? {}) as Record<string, string>;
+  const status = TWILIO_STATUS[b.MessageStatus ?? ''];
+  if (status && b.MessageSid) await enqueueInbound({ kind: 'status', status: { id: b.MessageSid, status, errors: b.ErrorCode ? [{ title: `Twilio ${b.ErrorCode}` }] : undefined } });
+  res.sendStatus(204);
 });
 
 /** Worker entry point for queued WhatsApp webhook items. */
@@ -107,7 +148,7 @@ export async function handleInbound(m: WaMessage) {
   // any inbound message opens the 24h free-form window for that Buddy
   await touchInbound(phoneHash, m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date());
 
-  const reply = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? m.button?.payload ?? '';
+  let reply = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? m.button?.payload ?? '';
   let text = (m.text?.body ?? '').trim();
 
   // Voice notes: transcribe (Groq Whisper) and treat the transcript like a typed message.
@@ -118,6 +159,12 @@ export async function handleInbound(m: WaMessage) {
       return;
     }
     text = heard;
+  }
+
+  // Twilio: buttons are numbered options (or Content-template buttons with ids "1", "2"...)
+  if (env.WHATSAPP_PROVIDER === 'twilio' && (/^\d$/.test(reply) || (!reply && /^\s*\d\s*$/.test(text)))) {
+    const id = await resolveNumberedReply(to, reply || text);
+    if (id) reply = id;
   }
 
   // Checklist quick replies: CHK:<itemId>:done|escalate (free-form buttons and template buttons)

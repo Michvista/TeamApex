@@ -3,13 +3,22 @@ import { env } from '../config/env.js';
 import { fetchWithTimeout } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 import type { SendResult } from './sms.js';
+import { twilioConfigured, twilioDownloadMedia, twilioSendButtons, twilioSendMedia, twilioSendTemplate, twilioSendText } from './twilioWhatsapp.js';
 
 export interface QuickReply {
   id: string;
   title: string; // max 20 chars per WhatsApp rules
 }
 
-export const whatsappConfigured = () => Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
+const useTwilio = () => env.WHATSAPP_PROVIDER === 'twilio';
+const metaConfigured = () => Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID);
+export const whatsappConfigured = () => (useTwilio() ? twilioConfigured() : metaConfigured());
+
+/** Neither provider configured: log instead of sending (local dev, staging without keys). */
+function mock(type: string): WaSendResult {
+  logger.info({ type }, '[whatsapp:mock] would send WhatsApp message');
+  return { ok: true, providerMsgId: `mock-wa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, mocked: true };
+}
 
 /** Meta error codes meaning "outside the 24h window / re-engagement required". */
 const REENGAGEMENT_CODES = new Set([131047, 131051]);
@@ -20,10 +29,7 @@ export interface WaSendResult extends SendResult {
 }
 
 async function post(payload: Record<string, unknown>): Promise<WaSendResult> {
-  if (!whatsappConfigured()) {
-    logger.info({ type: payload.type }, '[whatsapp:mock] would send WhatsApp message');
-    return { ok: true, providerMsgId: `mock-wa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, mocked: true };
-  }
+  if (!metaConfigured()) return mock(String(payload.type));
   try {
     const res = await fetchWithTimeout(
       `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
@@ -47,11 +53,13 @@ const waTo = (e164: string) => e164.replace(/^\+/, '');
 
 /** Free-form text. Only allowed within 24h of the user's last inbound message. */
 export function sendWhatsAppText(to: string, body: string) {
+  if (useTwilio()) return twilioConfigured() ? twilioSendText(to, body) : Promise.resolve(mock('text'));
   return post({ to: waTo(to), type: 'text', text: { body, preview_url: false } });
 }
 
 /** Interactive message with up to 3 quick-reply buttons. Same 24h rule as text. */
 export function sendWhatsAppButtons(to: string, body: string, buttons: QuickReply[]) {
+  if (useTwilio()) return twilioConfigured() ? twilioSendButtons(to, body, buttons) : Promise.resolve(mock('interactive'));
   return post({
     to: waTo(to),
     type: 'interactive',
@@ -75,7 +83,10 @@ export function sanitizeTemplateParam(v: string): string {
  * customer-service window. `buttonPayloads` fill the template's quick-reply
  * buttons in order (e.g. checklist Done / Need help).
  */
-export function sendWhatsAppTemplate(to: string, name: string, languageCode: string, params: string[], buttonPayloads: string[] = []) {
+export function sendWhatsAppTemplate(to: string, name: string, languageCode: string, params: string[], buttonPayloads: string[] = [], fallbackText = '') {
+  if (useTwilio()) {
+    return twilioConfigured() ? twilioSendTemplate(to, name, languageCode, params.map(sanitizeTemplateParam), buttonPayloads, fallbackText) : Promise.resolve(mock('template'));
+  }
   const components: Record<string, unknown>[] = [];
   if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: sanitizeTemplateParam(text) })) });
   buttonPayloads.forEach((payload, index) =>
@@ -85,10 +96,12 @@ export function sendWhatsAppTemplate(to: string, name: string, languageCode: str
 }
 
 export function sendWhatsAppAudio(to: string, link: string) {
+  if (useTwilio()) return twilioConfigured() ? twilioSendMedia(to, link) : Promise.resolve(mock('audio'));
   return post({ to: waTo(to), type: 'audio', audio: { link } });
 }
 
 export function sendWhatsAppVideo(to: string, link: string, caption?: string) {
+  if (useTwilio()) return twilioConfigured() ? twilioSendMedia(to, link, caption) : Promise.resolve(mock('video'));
   return post({ to: waTo(to), type: 'video', video: { link, caption } });
 }
 
@@ -106,9 +119,13 @@ export function verifyWebhookSignature(rawBody: Buffer | undefined, header: stri
 
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 
-/** Download an inbound media item (e.g. a voice note). Never stored: transcribed in memory and dropped. */
+/**
+ * Download an inbound media item (e.g. a voice note). Never stored: transcribed in memory and dropped.
+ * `mediaId` is a Meta media id, or with Twilio the message's MediaUrl.
+ */
 export async function downloadWhatsAppMedia(mediaId: string): Promise<{ data: Buffer; mimeType: string }> {
   if (!whatsappConfigured()) throw new Error('WhatsApp is not configured');
+  if (useTwilio()) return twilioDownloadMedia(mediaId);
   const auth = { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` };
   const meta = await fetchWithTimeout(`https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${encodeURIComponent(mediaId)}`, { headers: auth });
   if (!meta.ok) throw new Error(`media lookup HTTP ${meta.status}`);

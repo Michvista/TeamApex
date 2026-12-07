@@ -73,6 +73,14 @@ const schema = z.object({
   LLM_LANGUAGES: z.string().default('en,pcm'),
 
   // --- WhatsApp Cloud API ---
+  /** Who carries WhatsApp: Meta's Cloud API directly, or Twilio (works with Twilio's sandbox before Meta approval) */
+  WHATSAPP_PROVIDER: z.enum(['meta', 'twilio']).default('meta'),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  /** Twilio WhatsApp sender in E.164, e.g. +14155238886 for the sandbox */
+  TWILIO_WHATSAPP_FROM: z.string().optional(),
+  /** Approved Twilio Content templates as JSON: {"wakago_reminder_en": "HX...", ...}. Missing ones are sent as plain text. */
+  TWILIO_CONTENT_SIDS: z.string().default('{}'),
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().default('wakago-verify'),
@@ -132,6 +140,7 @@ export function productionProblems(e: Env): string[] {
   if (e.JWT_SECRET.length < 32 || KNOWN_DEFAULTS.some((d) => e.JWT_SECRET.includes(d))) problems.push('JWT_SECRET must be a random string of at least 32 characters');
   if (e.PHONE_HASH_PEPPER.length < 16 || KNOWN_DEFAULTS.some((d) => e.PHONE_HASH_PEPPER.includes(d))) problems.push('PHONE_HASH_PEPPER must be a random string of at least 16 characters');
   // WhatsApp secrets are only needed once WhatsApp is switched on (without them inbound webhooks are refused)
+  if (e.WHATSAPP_PROVIDER === 'twilio' && e.TWILIO_ACCOUNT_SID && !e.TWILIO_AUTH_TOKEN) problems.push('TWILIO_AUTH_TOKEN is required with TWILIO_ACCOUNT_SID (it also verifies webhook signatures)');
   if (e.WHATSAPP_TOKEN && !e.WHATSAPP_APP_SECRET) problems.push('WHATSAPP_APP_SECRET is required when WHATSAPP_TOKEN is set (to verify webhook signatures)');
   if (e.WHATSAPP_TOKEN && e.WHATSAPP_VERIFY_TOKEN === 'wakago-verify') problems.push('WHATSAPP_VERIFY_TOKEN must not be the default');
   if (e.REDIS_TLS_INSECURE && e.DEPLOY_ENV !== 'staging') problems.push('REDIS_TLS_INSECURE must be false in production; set REDIS_TLS_CA to the provider CA instead');
