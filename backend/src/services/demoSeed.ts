@@ -12,6 +12,9 @@
  * per ward/unit as open data; load official figures through
  * PATCH /v1/admin/wards/:code and POST /v1/admin/import/units before the pilot.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { encryptPhone, hashPhone, hashPin } from '../lib/crypto.js';
 import { snapshotBaselines } from './reportCard.js';
@@ -158,10 +161,16 @@ export async function seedDemo({ reset }: { reset: boolean }) {
     ],
   });
 
+  // audio guides: the real files from `npm run audio:yarngpt` where they exist, placeholders otherwise
+  const manifestPath = fileURLToPath(new URL('../../public/audio/manifest.json', import.meta.url));
+  const generated: { file: string; language: string; topic: string; reviewedBy?: string }[] = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : [];
+  const audioBase = `${env.PUBLIC_BASE_URL.replace(/\/$/, '')}/audio`;
   const topics = ['pvc_collection', 'find_unit', 'what_to_bring', 'queue', 'rights'];
   for (const topic of topics) {
     for (const language of ['en', 'pcm', 'ha', 'yo', 'ig'] as const) {
-      await prisma.mediaAsset.create({ data: { kind: 'audio', topic, language, title: `${topic.replace('_', ' ')} (${language})`, url: `https://media.example.org/audio/${language}/${topic}.mp3` } });
+      const real = generated.find((g) => g.topic === topic && g.language === language);
+      const url = real ? `${audioBase}/${real.file}` : `https://media.example.org/audio/${language}/${topic}.mp3`;
+      await prisma.mediaAsset.create({ data: { kind: 'audio', topic, language, title: `${topic.replace(/_/g, ' ')} (${language})`, url, reviewedBy: real?.reviewedBy } });
     }
     await prisma.mediaAsset.create({ data: { kind: 'nsl_video', topic, title: `${topic.replace('_', ' ')} (NSL)`, url: `https://media.example.org/nsl/${topic}.mp4` } });
   }

@@ -55,6 +55,9 @@ export function createApp() {
   app.use('/v1', v1);
   app.use('/webhooks', webhookRouter);
 
+  // Generated audio guides (npm run audio:yarngpt). Public content, cacheable.
+  app.use('/audio', express.static(fileURLToPath(new URL('../public/audio', import.meta.url)), { maxAge: '7d', index: false }));
+
   // Developer handoff page for the frontend team. It lists demo logins, so it is only served off production.
   if (env.NODE_ENV !== 'production' || env.DEPLOY_ENV === 'staging') {
     app.use('/handoff', express.static(fileURLToPath(new URL('../public/handoff', import.meta.url))));

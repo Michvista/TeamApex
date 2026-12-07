@@ -1,0 +1,82 @@
+[
+  {
+    "file": "pvc_collection.en.mp3",
+    "language": "en",
+    "topic": "pvc_collection",
+    "voice": "idera",
+    "scriptHash": "a76f93a1db8ec263",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "find_unit.en.mp3",
+    "language": "en",
+    "topic": "find_unit",
+    "voice": "idera",
+    "scriptHash": "76a18a5848429092",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "what_to_bring.en.mp3",
+    "language": "en",
+    "topic": "what_to_bring",
+    "voice": "idera",
+    "scriptHash": "98a5c9beaaed1fe7",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "queue.en.mp3",
+    "language": "en",
+    "topic": "queue",
+    "voice": "idera",
+    "scriptHash": "abd509e02a7bf66e",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "rights.en.mp3",
+    "language": "en",
+    "topic": "rights",
+    "voice": "idera",
+    "scriptHash": "b3a237bd7df24a91",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "pvc_collection.pcm.mp3",
+    "language": "pcm",
+    "topic": "pvc_collection",
+    "voice": "idera",
+    "scriptHash": "66d21a630ea9b636",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "find_unit.pcm.mp3",
+    "language": "pcm",
+    "topic": "find_unit",
+    "voice": "idera",
+    "scriptHash": "6ceda5febca6ddf2",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "what_to_bring.pcm.mp3",
+    "language": "pcm",
+    "topic": "what_to_bring",
+    "voice": "idera",
+    "scriptHash": "56ea738f2428e34c",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "queue.pcm.mp3",
+    "language": "pcm",
+    "topic": "queue",
+    "voice": "idera",
+    "scriptHash": "25dee5864b6fa041",
+    "reviewedBy": "Waka Go team"
+  },
+  {
+    "file": "rights.pcm.mp3",
+    "language": "pcm",
+    "topic": "rights",
+    "voice": "idera",
+    "scriptHash": "0d42843da90c9dfc",
+    "reviewedBy": "Waka Go team"
+  }
+]

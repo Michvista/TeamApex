@@ -323,6 +323,14 @@ adminRouter.post('/riders/release', requireStaff('admin', 'cso', 'coordinator'),
 // ---- Media (audio guides, NSL clips) -----------------------------------------------------------------
 adminRouter.post('/media', requireStaff('admin', 'cso'), async (req, res) => {
   const i = body(req, z.object({ kind: z.enum(['audio', 'nsl_video']), topic: z.enum(['pvc_collection', 'find_unit', 'what_to_bring', 'queue', 'rights']), language: lang.optional(), title: z.string(), url: z.string().url(), durationS: z.number().int().optional(), reviewedBy: z.string().optional() }));
+  // one audio guide per topic and language: a new one replaces the old (NSL clips are language-less and stack)
+  if (i.kind === 'audio' && i.language) {
+    const [, created] = await prisma.$transaction([
+      prisma.mediaAsset.deleteMany({ where: { kind: 'audio', topic: i.topic, language: i.language } }),
+      prisma.mediaAsset.create({ data: i }),
+    ]);
+    return res.status(201).json(created);
+  }
   res.status(201).json(await prisma.mediaAsset.create({ data: i }));
 });
 
