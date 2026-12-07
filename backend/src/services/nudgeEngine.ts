@@ -80,6 +80,8 @@ export function validateMessage(text: string, channel: 'whatsapp' | 'sms', allow
   const bl = checkBlocklist(text);
   if (!bl.ok) return bl;
   if (/https?:\/\/|www\./i.test(text)) return { ok: false, reason: 'contains a link' };
+  // the message is read by the Buddy, so talking about "the Buddy" / "the Rider" in the third person reads wrong
+  if (/\bthe (buddy|rider)\b/i.test(text)) return { ok: false, reason: 'refers to the Buddy or Rider in the third person' };
   // a phone number is one digit group when spaces/dashes are removed
   const compact = text.replace(/(\d)[\s-]+(?=\d)/g, '$1');
   for (const d of compact.match(/\d+/g) ?? []) {
@@ -159,7 +161,8 @@ export function systemPrompt(language: Language, literacy: LiteracyLevel, channe
     channel === 'sms' ? 'Output exactly ONE short sentence, under 150 characters.' : 'Output at most TWO short sentences.',
     'State only the facts you are given. Never invent or change times, numbers, places or phone numbers; copy them exactly.',
     'Never mention any political party, candidate, office holder, campaign, result or who to vote for.',
-    `If you refer to the person being brought to vote, write the placeholder ${RIDER} exactly; never invent a name.`,
+    'The reader IS the Buddy: speak to them directly as "you". Never write "the Buddy" or "the Rider".',
+    `To refer to the person they are bringing to vote, write the placeholder ${RIDER} exactly; never invent a name.`,
     'Output only the message text: no quotes, no greeting labels, no emojis, no links.',
   ].join(' ');
 }

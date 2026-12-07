@@ -115,3 +115,11 @@ describe('hardening', () => {
     expect(fitSms('x '.repeat(100)).length).toBeLessThanOrEqual(160);
   });
 });
+
+describe('Buddy is addressed directly', () => {
+  it('rejects LLM text that talks about "the Buddy" or "the Rider"', async () => {
+    const { validateMessage } = await import('../src/services/nudgeEngine.js');
+    expect(validateMessage("Please confirm the Rider's polling unit. Let the Buddy know once verified.", 'whatsapp').ok).toBe(false);
+    expect(validateMessage('Please confirm {rider} polling unit and check if it has moved.', 'whatsapp').ok).toBe(true);
+  });
+});

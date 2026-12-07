@@ -125,12 +125,12 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
 
 /** Checklist item definitions. Labels are English; nudges localise them via the LLM or show them as-is. */
 export const CHECKLIST_ITEMS = [
-  { key: 'pvc_status', label: "Confirm the Rider's PVC status (collected or not)" },
-  { key: 'polling_unit', label: "Confirm the Rider's polling unit (check if it moved)" },
+  { key: 'pvc_status', label: "Confirm your Rider's PVC status (collected or not)" },
+  { key: 'polling_unit', label: "Confirm your Rider's polling unit (check if it moved)" },
   { key: 'collection_deadline', label: 'Note the PVC collection deadline and plan a trip if needed' },
 ] as const;
 
-export const ASSIST_CHECKLIST_ITEM = { key: 'assist_plan', label: 'Agree how the Rider will get help on the day (audio, sign language or a volunteer)' } as const;
+export const ASSIST_CHECKLIST_ITEM = { key: 'assist_plan', label: 'Agree how your Rider will get help on the day (audio, sign language or a volunteer)' } as const;
 
 // ---------------------------------------------------------------------------
 // WhatsApp Message Templates (outside the 24h customer-service window)
