@@ -7,8 +7,18 @@ const bool = z
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /**
+   * With NODE_ENV=production: "production" (real voters) or "staging" (a hosted
+   * test deploy for the frontend team: DEV_MODE allowed, demo data only).
+   */
+  DEPLOY_ENV: z.enum(['production', 'staging']).default('production'),
   PORT: z.coerce.number().default(4000),
-  PUBLIC_BASE_URL: z.string().default('http://localhost:4000'),
+  /** Render sets RENDER_EXTERNAL_URL automatically */
+  PUBLIC_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
+  /** run the BullMQ worker inside the API process (small/staging deploys: one service instead of two) */
+  EMBEDDED_WORKER: bool.default('false'),
+  /** on start, load the Nnewi demo data if the database has no wards yet (never wipes data) */
+  SEED_DEMO: bool.default('false'),
   /** Comma-separated list of allowed frontend origins */
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
@@ -22,8 +32,11 @@ const schema = z.object({
   STAFF_JWT_TTL: z.string().default('12h'),
   /** Secret pepper for HMAC-SHA256 phone hashing */
   PHONE_HASH_PEPPER: z.string().min(8),
-  /** 32-byte hex key for AES-256-GCM encryption of contactable phone numbers */
-  PHONE_ENC_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, 'PHONE_ENC_KEY must be 64 hex chars'),
+  /**
+   * AES-256-GCM key for contactable phone numbers: 64 hex chars (used as-is) or
+   * any random string of 32+ characters (SHA-256 derived), e.g. a Render generated value.
+   */
+  PHONE_ENC_KEY: z.string().min(32, 'PHONE_ENC_KEY must be 64 hex chars or a random string of 32+ characters'),
 
   /** When true, OTP codes are returned in the API response. Never allowed in production. */
   DEV_MODE: bool.default('false'),
@@ -110,12 +123,13 @@ const KNOWN_DEFAULTS = ['change-me', 'dev-only', 'dev-pepper', 'test-secret', 't
 export function productionProblems(e: Env): string[] {
   if (e.NODE_ENV !== 'production') return [];
   const problems: string[] = [];
-  if (e.DEV_MODE) problems.push('DEV_MODE must be false (it returns OTP codes in API responses)');
-  if (/^(.)\1{63}$/.test(e.PHONE_ENC_KEY)) problems.push('PHONE_ENC_KEY is a placeholder (all one digit); generate one with `openssl rand -hex 32`');
+  if (e.DEV_MODE && e.DEPLOY_ENV !== 'staging') problems.push('DEV_MODE must be false (it returns OTP codes in API responses). Use DEPLOY_ENV=staging for a test deploy.');
+  if (/^(.)\1+$/.test(e.PHONE_ENC_KEY) || KNOWN_DEFAULTS.some((d) => e.PHONE_ENC_KEY.includes(d))) problems.push('PHONE_ENC_KEY is a placeholder; generate one with `openssl rand -hex 32`');
   if (e.JWT_SECRET.length < 32 || KNOWN_DEFAULTS.some((d) => e.JWT_SECRET.includes(d))) problems.push('JWT_SECRET must be a random string of at least 32 characters');
   if (e.PHONE_HASH_PEPPER.length < 16 || KNOWN_DEFAULTS.some((d) => e.PHONE_HASH_PEPPER.includes(d))) problems.push('PHONE_HASH_PEPPER must be a random string of at least 16 characters');
-  if (!e.WHATSAPP_APP_SECRET) problems.push('WHATSAPP_APP_SECRET is required (unsigned WhatsApp webhooks would be accepted)');
-  if (e.WHATSAPP_VERIFY_TOKEN === 'wakago-verify') problems.push('WHATSAPP_VERIFY_TOKEN must not be the default');
+  // WhatsApp secrets are only needed once WhatsApp is switched on (without them inbound webhooks are refused)
+  if (e.WHATSAPP_TOKEN && !e.WHATSAPP_APP_SECRET) problems.push('WHATSAPP_APP_SECRET is required when WHATSAPP_TOKEN is set (to verify webhook signatures)');
+  if (e.WHATSAPP_TOKEN && e.WHATSAPP_VERIFY_TOKEN === 'wakago-verify') problems.push('WHATSAPP_VERIFY_TOKEN must not be the default');
   if (!e.AT_WEBHOOK_TOKEN || e.AT_WEBHOOK_TOKEN.length < 24) problems.push("AT_WEBHOOK_TOKEN (24+ chars) is required to authenticate Africa's Talking callbacks");
   return problems;
 }

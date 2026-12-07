@@ -99,13 +99,21 @@ for (const w of workers) {
 if (env.RUN_SCHEDULERS) await registerSchedules();
 logger.info({ queues: workers.map((w) => w.name) }, 'Waka Go worker started');
 
-async function shutdown() {
+/** Stop processing (used by the API when EMBEDDED_WORKER=true). */
+export async function stopWorkers() {
   await Promise.all(workers.map((w) => w.close()));
+}
+
+async function shutdown() {
+  await stopWorkers();
   await closeQueues();
   await prisma.$disconnect();
   redis.disconnect();
   await flushSentry();
   process.exit(0);
 }
-process.on('SIGTERM', () => void shutdown());
-process.on('SIGINT', () => void shutdown());
+if (!env.EMBEDDED_WORKER) {
+  // standalone worker process; when embedded, the API's shutdown handler stops us
+  process.on('SIGTERM', () => void shutdown());
+  process.on('SIGINT', () => void shutdown());
+}

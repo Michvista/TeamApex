@@ -1,0 +1,63 @@
+# Deploying to Render
+
+`render.yaml` at the repo root is a Render Blueprint. It creates three things in Frankfurt (the closest region to Nigeria):
+
+| Resource | Plan in the Blueprint | About |
+|---|---|---|
+| `wakago-api` web service (Docker, `backend/Dockerfile`) | starter | API plus queue worker in one process (`EMBEDDED_WORKER`) |
+| `wakago-db` Postgres 16 | basic-256mb | |
+| `wakago-redis` Key Value | starter | `noeviction`, private network only |
+
+The total is roughly US$25 a month. Check Render's pricing page; prices change.
+
+## One-time setup (about 5 minutes)
+
+1. Sign in at render.com with GitHub and give Render access to `Michvista/TeamApex`.
+2. Dashboard → **New** → **Blueprint** → choose the repo, branch `main`.
+3. Render lists the resources, then asks for the `sync: false` values. Leave any blank you don't have yet:
+   - `CORS_ORIGINS`: the frontend URL(s), comma-separated, e.g. `https://wakago.vercel.app,http://localhost:3000`
+   - Africa's Talking, WhatsApp, Groq, Gemini, SMTP, Sentry: see the key table in the handoff doc
+4. Click **Apply**. The first deploy builds the image, runs migrations and loads the Nnewi demo data. It takes about 5 to 8 minutes.
+5. Open `https://<service>.onrender.com/health`. Expect `{"ok":true,"db":true,"redis":true}`.
+
+Every push to `main` that touches `backend/` redeploys automatically. Migrations run on every start (`backend/scripts/start.sh`).
+
+## Secrets
+
+Render generates these automatically, in the `wakago-config` environment group:
+
+- `JWT_SECRET`, `PHONE_HASH_PEPPER`, `PHONE_ENC_KEY`, `AT_WEBHOOK_TOKEN`, `WHATSAPP_VERIFY_TOKEN`
+
+**Back up `PHONE_ENC_KEY` somewhere safe** (Dashboard → Environment Groups). If it is lost, every stored phone number becomes unreadable.
+
+## Wiring the providers (after deploy)
+
+**Africa's Talking** (dashboard → USSD → your service code, and SMS → callback URLs):
+
+- USSD callback: `https://<service>.onrender.com/webhooks/at/<AT_WEBHOOK_TOKEN>/ussd`
+- SMS delivery reports: `https://<service>.onrender.com/webhooks/at/<AT_WEBHOOK_TOKEN>/sms-delivery`
+
+**WhatsApp** (Meta app → WhatsApp → Configuration → Webhook):
+
+- Callback URL: `https://<service>.onrender.com/webhooks/whatsapp`
+- Verify token: the generated `WHATSAPP_VERIFY_TOKEN`
+- Subscribe to `messages`.
+
+## Staging vs production
+
+The Blueprint deploys **staging**: `DEPLOY_ENV=staging`, `DEV_MODE=true` (OTP codes come back in API responses, so the frontend can log in without SMS) and demo data. **Never put real voters on it.**
+
+To test the tracker, taps are only accepted on election day. Move the demo election to today with `PATCH /v1/admin/elections/:id { "date": "YYYY-MM-DD" }`, logged in as the demo admin.
+
+Going to production (real pilot):
+
+1. In the environment group, set `DEPLOY_ENV=production`, `DEV_MODE=false` and `SEED_DEMO=false`.
+2. Start from a fresh database, or delete the demo data, then load real figures. See `backend/data/inec/SOURCES.md`.
+3. Set `WHATSAPP_APP_SECRET` (the server refuses to boot without it once `WHATSAPP_TOKEN` is set), `SMTP_URL` and `SENTRY_DSN`.
+4. Split the worker out:
+   - Add a `type: worker` service with the same Docker settings, `dockerCommand: node dist/worker.js`, and the same env vars.
+   - Set `EMBEDDED_WORKER=false` on the API.
+   - Then you can run 2 or more API instances.
+5. Upgrade Postgres to a plan with backups (basic-1gb or more), and append `?connection_limit=30` to the API's `DATABASE_URL`. See `docs/load-test.md`.
+
+The free web plan works for a look around. It sleeps after 15 minutes idle, though, so USSD callbacks time out and scheduled jobs pause. The free Postgres plan is deleted after 30 days.

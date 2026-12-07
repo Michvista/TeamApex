@@ -29,17 +29,24 @@ describe('production guard', () => {
     WHATSAPP_APP_SECRET: 's',
     WHATSAPP_VERIFY_TOKEN: 'custom',
     AT_WEBHOOK_TOKEN: 't'.repeat(30),
+    DEPLOY_ENV: 'production',
   } as Parameters<typeof productionProblems>[0];
 
   it('accepts a safe production config', () => expect(productionProblems(base)).toEqual([]));
 
   it('refuses dev mode, placeholder keys and missing webhook secrets', () => {
-    const p = productionProblems({ ...base, DEV_MODE: true, PHONE_ENC_KEY: '0'.repeat(64), WHATSAPP_APP_SECRET: undefined, AT_WEBHOOK_TOKEN: undefined, JWT_SECRET: 'dev-only-change-me-dev-only-change-me' });
+    const p = productionProblems({ ...base, DEV_MODE: true, PHONE_ENC_KEY: '0'.repeat(64), WHATSAPP_TOKEN: 'tok', WHATSAPP_APP_SECRET: undefined, AT_WEBHOOK_TOKEN: undefined, JWT_SECRET: 'dev-only-change-me-dev-only-change-me' });
     expect(p.join('\n')).toMatch(/DEV_MODE/);
     expect(p.join('\n')).toMatch(/PHONE_ENC_KEY/);
     expect(p.join('\n')).toMatch(/WHATSAPP_APP_SECRET/);
     expect(p.join('\n')).toMatch(/AT_WEBHOOK_TOKEN/);
     expect(p.join('\n')).toMatch(/JWT_SECRET/);
+  });
+
+  it('staging may use dev mode and run without WhatsApp, but never with weak secrets', () => {
+    expect(productionProblems({ ...base, DEPLOY_ENV: 'staging', DEV_MODE: true, WHATSAPP_APP_SECRET: undefined })).toEqual([]);
+    expect(productionProblems({ ...base, DEPLOY_ENV: 'staging', JWT_SECRET: 'short' }).join()).toMatch(/JWT_SECRET/);
+    expect(productionProblems({ ...base, DEV_MODE: true }).join()).toMatch(/DEPLOY_ENV=staging/);
   });
 
   it('never complains outside production', () => expect(productionProblems({ ...base, NODE_ENV: 'development', DEV_MODE: true })).toEqual([]));

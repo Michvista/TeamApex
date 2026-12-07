@@ -22,7 +22,10 @@ export function hashPhone(raw: string): string {
   return crypto.createHmac('sha256', env.PHONE_HASH_PEPPER).update(normalizePhone(raw)).digest('hex');
 }
 
-const key = () => Buffer.from(env.PHONE_ENC_KEY, 'hex');
+const ENC_KEY = /^[0-9a-fA-F]{64}$/.test(env.PHONE_ENC_KEY)
+  ? Buffer.from(env.PHONE_ENC_KEY, 'hex')
+  : crypto.createHash('sha256').update(env.PHONE_ENC_KEY, 'utf8').digest();
+const key = () => ENC_KEY;
 
 /** AES-256-GCM. Output: base64(iv|tag|ciphertext) */
 export function encrypt(plain: string): string {

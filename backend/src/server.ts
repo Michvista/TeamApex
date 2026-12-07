@@ -10,9 +10,13 @@ import { closeQueues } from './queues/index.js';
 
 const server = createApp().listen(env.PORT, () => logger.info(`Waka Go API listening on :${env.PORT}`));
 
+// small deploys run the queue worker in the same process
+const worker = env.EMBEDDED_WORKER ? await import('./worker.js') : null;
+
 async function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
   server.close();
+  await worker?.stopWorkers();
   await closeQueues();
   await prisma.$disconnect();
   redis.disconnect();
