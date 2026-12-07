@@ -59,6 +59,8 @@ export async function registerBuddy(i: RegisterBuddyInput) {
       consentAt: new Date(),
     },
   });
+  // onboarding: explain what a Buddy and a Rider are and what messages to expect
+  await enqueueNudge({ buddyId: buddy.id, trigger: 'welcome', templateKey: 'welcome', facts: {}, dedupKey: `welcome:${buddy.id}`, dedupTtlSeconds: 30 * 24 * 3600 });
   // a new Buddy in the ward may be the match a waiting Rider needs
   const waiting = await prisma.rider.findMany({ where: { wardId: ward.id, awaitingMatch: true, dissolvedAt: null }, select: { id: true } });
   for (const r of waiting) await enqueueMatch(r.id);

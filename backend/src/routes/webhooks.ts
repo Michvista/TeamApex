@@ -20,6 +20,7 @@ import { resolveNumberedReply, verifyTwilioSignature } from '../providers/twilio
 import { downloadWhatsAppMedia, sendWhatsAppText, verifyWebhookSignature, whatsappConfigured } from '../providers/whatsapp.js';
 import { enqueueInbound } from '../queues/index.js';
 import { updateChecklistItem } from '../services/buddy.js';
+import { renderTemplate } from '../services/nudgeEngine.js';
 import { applyReceipt, touchInbound } from '../services/messaging.js';
 import { describeStatus, getUnitStatus, recordTap, STATUS_LABELS, TAP_STATUSES } from '../services/tracker.js';
 import { checkReporterPin, findUnitByDigits, handleUssd } from '../services/ussd.js';
@@ -223,9 +224,18 @@ export async function handleInbound(m: WaMessage) {
     return;
   }
 
+  // Buddies: HELP explains how Waka Go works; anything else gets a short hint
+  const buddy = await prisma.buddy.findUnique({ where: { phoneHash }, select: { languagePref: true, active: true } });
+  if (buddy?.active) {
+    if (/^(help|menu|info|start|hi|hello)\b/i.test(text)) await sendWhatsAppText(to, renderTemplate('welcome', buddy.languagePref, 'whatsapp', {}));
+    else await sendWhatsAppText(to, 'Send HELP to see how Waka Go works, or STATUS followed by a polling unit code (it is on the PVC).');
+    return;
+  }
+
+  const signUp = env.WEB_APP_URL ? `sign up at ${env.WEB_APP_URL}` : 'sign up in the Waka Go app';
   await sendWhatsAppText(
     to,
-    `Welcome to Waka Go! To become a Buddy, register at ${env.PUBLIC_BASE_URL.replace(/\/$/, '')}/join. To check a polling unit, send: STATUS <PU code>.`,
+    `Welcome to Waka Go! We help people bring a parent, neighbour or friend to vote. To become a Buddy, ${signUp}. To check a polling unit, send STATUS followed by the code on the PVC.`,
   );
 }
 

@@ -13,6 +13,7 @@ import { env } from '../config/env.js';
 import { reviewedFiles, reviewedText } from './i18n.js';
 
 export type TemplateKey =
+  | 'welcome'
   | 'checklist_intro'
   | 'reminder'
   | 'risk_alert'
@@ -28,6 +29,14 @@ type Variants = { wa: string; sms: string };
 type Table = Record<TemplateKey, Record<Language, Variants>>;
 
 export const TEMPLATES: Table = {
+  // ha / yo / ig: English until reviewed translations exist (npm run i18n:translate, then native-speaker review)
+  welcome: {
+    en: { wa: "Welcome to Waka Go! You are now a Buddy.\n\nA Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.\n\nOn this chat you will get:\n- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.\n- A briefing 2 days before the election on when to go.\n- Live updates from your Rider's polling unit on election day.\n\nNext: add your Rider in the Waka Go app. Send HELP any time to see this again.", sms: 'Waka Go: You are now a Buddy. Add the person you will help to vote (your Rider) in the app.' },
+    pcm: { wa: "Welcome to Waka Go! You don become Buddy.\n\nBuddy na person wey go help one person wey e know reach where dem dey vote: your mama, papa, neighbour or friend wey fit no go alone. That person na your Rider. Your Rider no need WhatsApp; una go dey yarn the normal way.\n\nFor this chat you go dey get:\n- Wetin you go do make your Rider ready (PVC, polling unit). Reply 1 when you don do am, 2 if you need help.\n- Briefing 2 days before election on when una go comot.\n- Live update from your Rider polling unit for election day.\n\nNext: add your Rider for Waka Go app. Send HELP anytime to see this message again.", sms: 'Waka Go: You don become Buddy. Add the person wey you go help vote (your Rider) for the app.' },
+    ha: { wa: "Welcome to Waka Go! You are now a Buddy.\n\nA Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.\n\nOn this chat you will get:\n- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.\n- A briefing 2 days before the election on when to go.\n- Live updates from your Rider's polling unit on election day.\n\nNext: add your Rider in the Waka Go app. Send HELP any time to see this again.", sms: 'Waka Go: You are now a Buddy. Add the person you will help to vote (your Rider) in the app.' },
+    yo: { wa: "Welcome to Waka Go! You are now a Buddy.\n\nA Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.\n\nOn this chat you will get:\n- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.\n- A briefing 2 days before the election on when to go.\n- Live updates from your Rider's polling unit on election day.\n\nNext: add your Rider in the Waka Go app. Send HELP any time to see this again.", sms: 'Waka Go: You are now a Buddy. Add the person you will help to vote (your Rider) in the app.' },
+    ig: { wa: "Welcome to Waka Go! You are now a Buddy.\n\nA Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.\n\nOn this chat you will get:\n- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.\n- A briefing 2 days before the election on when to go.\n- Live updates from your Rider's polling unit on election day.\n\nNext: add your Rider in the Waka Go app. Send HELP any time to see this again.", sms: 'Waka Go: You are now a Buddy. Add the person you will help to vote (your Rider) in the app.' },
+  },
   checklist_intro: {
     en: { wa: 'Thank you for bringing {rider}! First step: {item}. Reply when done.', sms: 'Waka Go: Thanks for bringing {rider}. Step 1: {item}.' },
     pcm: { wa: 'Tank you say you go carry {rider} come! First tin: {item}. Reply when you don do am.', sms: 'Waka Go: Tank you. {rider} first step: {item}.' },

@@ -60,6 +60,7 @@ enum ReporterRole {
 }
 
 enum NudgeTrigger {
+  welcome
   risk_alert
   status_update
   escalation

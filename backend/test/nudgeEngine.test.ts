@@ -123,3 +123,16 @@ describe('Buddy is addressed directly', () => {
     expect(validateMessage('Please confirm {rider} polling unit and check if it has moved.', 'whatsapp').ok).toBe(true);
   });
 });
+
+describe('welcome message', () => {
+  it('is fixed text that explains Buddy, Rider, replies and HELP', async () => {
+    const { llmAllowed } = await import('../src/services/nudgeEngine.js');
+    expect(llmAllowed('welcome', 'en')).toBe(false);
+    for (const lang of ['en', 'pcm'] as const) {
+      const t = renderTemplate('welcome', lang, 'whatsapp', {});
+      expect(t).toMatch(/Rider/);
+      expect(t).toMatch(/HELP/);
+      expect(t).toMatch(/Reply 1/);
+    }
+  });
+});

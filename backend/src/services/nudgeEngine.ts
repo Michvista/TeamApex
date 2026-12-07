@@ -134,6 +134,7 @@ export interface Composed {
 export const RIDER = '{rider}';
 
 const PURPOSE: Record<NudgeTrigger, string> = {
+  welcome: 'welcoming a new Buddy and explaining how Waka Go works',
   reminder: 'a reminder to the Buddy about pending checklist steps for the person they are bringing to vote',
   checklist: 'introducing a checklist step the Buddy should complete for the person they are bringing',
   risk_alert: 'a polling unit risk briefing so the Buddy and their Rider can plan to arrive early',
@@ -144,8 +145,9 @@ const PURPOSE: Record<NudgeTrigger, string> = {
 /**
  * Time-critical election-day messages always use the reviewed template: they
  * go out to every Buddy of a unit at once and must not wait on an LLM.
+ * The welcome is an explanation that must read exactly as written.
  */
-const TEMPLATE_ONLY_TRIGGERS: NudgeTrigger[] = ['status_update', 'escalation'];
+const TEMPLATE_ONLY_TRIGGERS: NudgeTrigger[] = ['status_update', 'escalation', 'welcome'];
 
 export function llmAllowed(trigger: NudgeTrigger, language: Language): boolean {
   return !TEMPLATE_ONLY_TRIGGERS.includes(trigger) && llmLanguages.has(language);

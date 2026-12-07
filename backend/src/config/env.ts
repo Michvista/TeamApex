@@ -14,6 +14,8 @@ const schema = z.object({
   DEPLOY_ENV: z.enum(['production', 'staging']).default('production'),
   PORT: z.coerce.number().default(4000),
   /** Render sets RENDER_EXTERNAL_URL automatically */
+  /** The frontend's public address (sign-up link in WhatsApp replies). Unset: replies say "the Waka Go app". */
+  WEB_APP_URL: z.string().url().optional(),
   PUBLIC_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
   /** run the BullMQ worker inside the API process (small/staging deploys: one service instead of two) */
   EMBEDDED_WORKER: bool.default('false'),

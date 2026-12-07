@@ -108,6 +108,10 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
 
     const sent = await drainNudges();
     expect(sent.some((n) => n!.trigger === 'checklist')).toBe(true);
+    // onboarding: a welcome explaining Buddies and Riders, fixed text, sent once
+    const welcome = sent.find((n) => n!.trigger === 'welcome');
+    expect(welcome?.content).toContain('You are now a Buddy');
+    expect(welcome?.generatedBy).toBe('template');
   });
 
   it('Emeka marks Mama Chioma PVC collected and the ward score ticks upward', async () => {

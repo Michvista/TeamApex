@@ -8,6 +8,83 @@ Outside the 24-hour customer-service window, WhatsApp only delivers pre-approved
 
 Pidgin, Hausa, Yoruba and Igbo are submitted under the locale set in `WHATSAPP_TEMPLATE_LOCALES` (English by default, since Meta does not list Pidgin). Hausa, Yoruba and Igbo text needs native-speaker review before submission.
 
+## welcome
+
+### `wakago_welcome_en` (locale `en`)
+
+```
+Welcome to Waka Go! You are now a Buddy.
+
+A Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.
+
+On this chat you will get:
+- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.
+- A briefing 2 days before the election on when to go.
+- Live updates from your Rider's polling unit on election day.
+
+Next: add your Rider in the Waka Go app. Send HELP any time to see this again.
+```
+
+### `wakago_welcome_pcm` (locale `en`)
+
+```
+Welcome to Waka Go! You don become Buddy.
+
+Buddy na person wey go help one person wey e know reach where dem dey vote: your mama, papa, neighbour or friend wey fit no go alone. That person na your Rider. Your Rider no need WhatsApp; una go dey yarn the normal way.
+
+For this chat you go dey get:
+- Wetin you go do make your Rider ready (PVC, polling unit). Reply 1 when you don do am, 2 if you need help.
+- Briefing 2 days before election on when una go comot.
+- Live update from your Rider polling unit for election day.
+
+Next: add your Rider for Waka Go app. Send HELP anytime to see this message again.
+```
+
+### `wakago_welcome_ha` (locale `en`)
+
+```
+Welcome to Waka Go! You are now a Buddy.
+
+A Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.
+
+On this chat you will get:
+- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.
+- A briefing 2 days before the election on when to go.
+- Live updates from your Rider's polling unit on election day.
+
+Next: add your Rider in the Waka Go app. Send HELP any time to see this again.
+```
+
+### `wakago_welcome_yo` (locale `en`)
+
+```
+Welcome to Waka Go! You are now a Buddy.
+
+A Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.
+
+On this chat you will get:
+- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.
+- A briefing 2 days before the election on when to go.
+- Live updates from your Rider's polling unit on election day.
+
+Next: add your Rider in the Waka Go app. Send HELP any time to see this again.
+```
+
+### `wakago_welcome_ig` (locale `en`)
+
+```
+Welcome to Waka Go! You are now a Buddy.
+
+A Buddy helps one person they know get to vote: a parent, neighbour or friend who might not make it alone. That person is your Rider. Your Rider does not need WhatsApp; you stay in touch the normal way.
+
+On this chat you will get:
+- Steps to get your Rider ready (PVC, polling unit). Reply 1 when done, 2 if you need help.
+- A briefing 2 days before the election on when to go.
+- Live updates from your Rider's polling unit on election day.
+
+Next: add your Rider in the Waka Go app. Send HELP any time to see this again.
+```
+
 ## checklist_intro
 
 ### `wakago_checklist_intro_en` (locale `en`)
