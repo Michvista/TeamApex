@@ -52,5 +52,5 @@ Then ask the backend to add the Netlify URL to `CORS_ORIGINS`.
 
 ## Demo-day notes
 
-- **Taps are only accepted on the active election's date.** Set `DEMO_ELECTION_DATE=2026-12-15` on the backend and reseed before demo day (and again for the 16th), or use the mock.
+- **Taps are only accepted on the active election's date.** Staging is set to `DEMO_ELECTION_DATE=2026-12-15`. To move it (e.g. to the 16th), change that variable on the Render API service: on restart it resets the staging demo data to the new date by itself (this clears staging sign-ups). Or use the mock.
 - The free Render plan sleeps. Open the site about 2 minutes before presenting. The loading screen tells users when the server is waking up.

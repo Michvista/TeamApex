@@ -18,13 +18,22 @@ import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { encryptPhone, hashPhone, hashPin } from '../lib/crypto.js';
 import { snapshotBaselines } from './reportCard.js';
+import { CHECKLIST_ITEMS } from './templates.js';
 import { pvcCoverage, readinessScore } from './scoring.js';
 import { importInecUnits, readInecUnits } from './inecData.js';
 
 let seed = 42;
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
-const ELECTION_DATE = process.env.DEMO_ELECTION_DATE ?? '2027-02-20';
+export const DEMO_ELECTION_DATE = process.env.DEMO_ELECTION_DATE ?? '2027-02-20';
+const ELECTION_DATE = DEMO_ELECTION_DATE;
+
+/** 14 days before the election, but never already past (a demo date can be days away). */
+function demoPvcDeadline(now = new Date()): Date {
+  const election = new Date(ELECTION_DATE).getTime();
+  const soonest = Math.min(now.getTime() + 3 * 86400000, election);
+  return new Date(Math.max(election - 14 * 86400000, soonest));
+}
 
 const PILOT_LGAS = ['Nnewi South', 'Nnewi North'];
 const STORY_WARD = '04-15-13'; // Ukpor I
@@ -61,7 +70,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
       date: new Date(ELECTION_DATE),
       pollOpenTime: '08:30',
       escalationThreshold: '10:00',
-      pvcCollectionDeadline: new Date(new Date(ELECTION_DATE).getTime() - 14 * 86400000),
+      pvcCollectionDeadline: demoPvcDeadline(),
       isActive: true,
       activatedAt: new Date(),
     },
@@ -140,12 +149,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
   const chioma = await prisma.rider.create({
     data: { buddyId: emeka.id, wardId: storyWard.id, unitId: storyUnit.id, name: 'Mama Chioma', pvcStatus: 'uncollected', assistNeeded: false, releaseCode: 'CHIOMA' },
   });
-  const items = [
-    { key: 'pvc_status', label: "Confirm the Rider's PVC status (collected or not)" },
-    { key: 'polling_unit', label: "Confirm the Rider's polling unit (check if it moved)" },
-    { key: 'collection_deadline', label: 'Note the PVC collection deadline and plan a trip if needed' },
-  ];
-  await prisma.checklistItem.createMany({ data: items.map((i) => ({ ...i, riderId: chioma.id, dueAt: election.pvcCollectionDeadline })) });
+  await prisma.checklistItem.createMany({ data: CHECKLIST_ITEMS.map((i) => ({ key: i.key, label: i.label, riderId: chioma.id, dueAt: election.pvcCollectionDeadline })) });
 
   await prisma.fieldReporter.create({
     data: { phoneHash: hashPhone('08051234567'), phoneEnc: encryptPhone('08051234567'), name: 'Corporal Bello', role: 'corps', unitId: storyUnit.id, verified: true, pinHash: hashPin('123456') },
