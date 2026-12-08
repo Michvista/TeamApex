@@ -62,7 +62,8 @@ already uses its one free Postgres and one free Key Value:
 
 | Piece | Where | Notes |
 |---|---|---|
-| Frontend (`wakago-web`) | Render static site (free, never sleeps): https://wakago-web.onrender.com | Root `frontend`, build `npm ci && npm run build`, publish `dist`, rewrite `/*` → `/index.html`. Env: `VITE_API_URL`, `VITE_DEMO=true`, `NODE_VERSION=24`. Auto-deploys from `main`. |
+| Frontend (main) | Netlify: https://wakago.netlify.app (set up by the frontend dev; see `frontend/README.md`) | In `CORS_ORIGINS`; WhatsApp sign-up links use `WEB_APP_URL=https://wakago.netlify.app/buddy`. |
+| Frontend (backup, `wakago-web`) | Render static site (free, never sleeps): https://wakago-web.onrender.com | Root `frontend`, build `npm ci && npm run build`, publish `dist`, rewrite `/*` → `/index.html`. Env: `VITE_API_URL`, `VITE_DEMO=true`, `NODE_VERSION=24`. Auto-deploys from `main`. |
 | API (`wakago-api`) | Render, free plan, Ohio | Sleeps after 15 min idle; first request takes up to a minute. Auto-deploys from `main`. |
 | Postgres | Neon (us-east-2), direct endpoint | Use the host without `-pooler` (Prisma migrations need a direct connection) and drop `channel_binding`. |
 | Redis | Rumpty Cloud, database `/2` | `rediss://` with a private CA: set `REDIS_TLS_CA` to the provider's CA certificate (PEM; `\n` escapes are accepted). |
