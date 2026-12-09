@@ -1,93 +1,166 @@
 # Waka Go
 
-Full-cycle voter support for Nigerian elections: **Carry** (PVC readiness and Buddy matching) → **Waka** (polling unit risk forecast and Buddy alerts) → **Stay** (live tracker, nudges through the Buddy, auto-escalation, offline USSD/SMS). The Buddy is the delivery channel. AI is the intelligence layer.
+> One neighbour carries one voter: PVC checklist, polling-unit risk forecast and live election-day status, delivered to a "Buddy" in five languages over WhatsApp, SMS, USSD and an offline web app.
+>
+> **Track:** 3, Inclusive and Multilingual Civic Tech (with Track 5 overlap) | **Team:** Team Apex | **Status:** Prototype
 
-```
-backend/    Node.js + TypeScript API and BullMQ worker (Express 5, Prisma/PostgreSQL, Redis)
-frontend/   Next.js dashboard, Gap Map, Buddy web app and tracker (in progress)
-docs/API.md API contract for the frontend
-```
+## Problem
 
-## Quick start (backend)
+Voters who are older, disabled, first-time, low-literacy or offline are the most likely to miss the PVC deadline, go to a polling unit that moved, or go home when their unit opens hours late. The information exists, but it doesn't reach them in their language, on their phone, at the moment it matters.
 
-Requirements: Node 20+, PostgreSQL 16, Redis 7. Or use Docker Compose.
+See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem statements 3B (low-bandwidth channels) and 3C (assistive interfaces), plus parts of 3A and 3D.
+
+## What it does (and does not do)
+
+**Does**
+
+- **Pairs a Buddy with a Rider.** The Buddy is a neighbour or relative who commits to bringing one person (the Rider) to vote. The Rider needs no smartphone and gives no phone number.
+- **Carry:** walks the Buddy through a checklist: PVC status, polling unit (and whether it moved), collection deadline, and help on the day. A trained volunteer is matched when the Rider needs walking help, an audio guide or sign language.
+- **Waka:** forecasts each polling unit's risk of a late or failed opening, with its two main reasons. 48 hours before, and on the morning, the Buddy is told when to arrive and what to bring.
+- **Stay:** on election day, verified reporters tap the unit's status (web or USSD). Every Buddy at the unit is told, and units that haven't started by the threshold are escalated to the INEC ward desk and a CSO situation room.
+- **Works in five languages** (English, Pidgin, Hausa, Yoruba, Igbo) across WhatsApp, SMS, USSD and an offline-capable web app that loads in about 5 s on 2G.
+
+**Does NOT**
+
+- say who to vote for, or mention any party or candidate. Partisan terms are blocked in all five languages;
+- declare or collect results;
+- decide anything about anyone's right to vote. Escalations go to humans;
+- touch INEC systems;
+- send a Rider's name or anyone's phone number to an AI model.
+
+## Demo
+
+- **Live app:** https://wakago.netlify.app (backup: https://wakago-web.onrender.com)
+- **API health:** https://wakago-api.onrender.com/health. It's on a free tier: the first request after idle takes about 50 s.
+- **Demo election day:** 15 December 2026. Tracker taps only work that day. The demo election date is configurable.
+- **WhatsApp (sandbox):** send `join grow-affect` to **+1 415 523 8886**, then sign up at `/buddy` with the same number.
+- **Video (3 min):** _link to be added_. See the script in [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md).
+
+| Home | Gap Map | Ward | Buddy | Reporter |
+|---|---|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Gap Map](docs/screenshots/gap-map.png) | ![Ward](docs/screenshots/ward.png) | ![Buddy](docs/screenshots/buddy.png) | ![Reporter](docs/screenshots/reporter.png) |
+
+## Quick start
+
+Requirements: Node 20+ (tested on 22 and 24), PostgreSQL 16 and Redis 7. Or use Docker.
 
 ```bash
+git clone <this repo> && cd <this repo>
+
+# Option A: Docker
+docker compose up --build              # API on :4000
+docker compose run --rm seed           # demo data
+
+# Option B: by hand
 cd backend
-cp .env.example .env          # defaults work locally; providers run in mock mode
+cp .env.example .env                   # defaults work locally; all providers run in mock mode
 npm install
-npx prisma migrate deploy     # create the schema
-npm run db:seed               # pilot-sized demo data and the Mama Chioma story cast
-npm run dev                   # API on :4000
-npm run dev:worker            # queues and schedulers (second terminal)
-npm test                      # unit + end-to-end tests (needs a `wakago_test` database)
+npx prisma migrate deploy
+npm run db:seed                        # 615 real INEC units in Nnewi South/North + synthetic statistics + demo cast
+npm run dev                            # API on :4000 (worker runs in-process with EMBEDDED_WORKER=true, or `npm run dev:worker`)
+npm test                               # 77 unit + end-to-end tests (needs a `wakago_test` database)
+
+cd ../frontend
+npm install
+VITE_API_URL=http://localhost:4000 npm run dev   # web app on :5173
 ```
 
-Data tools:
+**Expected result:**
+
+- `curl localhost:4000/health` returns `{"ok":true,"db":true,"redis":true}`.
+- The web app shows the Gap Map for 30 wards.
+- With no WhatsApp, SMS or LLM keys, messages are **logged instead of sent** and nudges use the reviewed templates, so everything runs with no accounts.
+- With `DEV_MODE=true`, OTP codes come back in the API response.
+
+**Tested on:** Ubuntu 24.04 with Node 24, and Docker.
+
+**Try USSD locally:**
+
 ```bash
-npm run import:boundaries -- --file wards.geojson --code-prop ward_code   # Gap Map ward polygons
-npm run risk:train -- --csv history.csv --out risk-weights.json         # fit the risk model for a new cycle
-npm run risk:train -- --synthetic 2000                                  # dry run on synthetic data
-```
-The training CSV has one row per polling unit per past election, with the columns `hist_late_opening_rate, bvas_failures_prior, flooded_prior, distance_km, ward_pvc_coverage_pct, opened_late`. The script reports holdout AUC against the current weights. To use the new weights, set `RISK_WEIGHTS_FILE` and restart the API and worker. The weights stay frozen until the next cycle.
-
-CI (`.github/workflows/backend.yml`) runs the type-check, tests and build against Postgres and Redis on every push to `main` and on pull requests.
-
-With Docker: `docker compose up --build`, then `docker compose run --rm seed` for demo data.
-
-When no WhatsApp, Africa's Talking or Gemini keys are set, messages are **logged instead of sent** and nudges use the reviewed templates, so the whole system runs locally with no accounts. With `DEV_MODE=true` (set in `.env.example`, off by default), OTP codes come back in the API response. In production the server refuses to start with dev mode, placeholder keys or missing webhook secrets; see the checklist at the bottom of `backend/.env.example`.
-
-Try the demo story. Africa's Talking callbacks carry a secret path token (`AT_WEBHOOK_TOKEN`); locally, with none set, any value works. Tracker taps are only accepted on election day (the seed's is 2027-02-20), so outside that day the USSD tap answers with a refusal.
-```bash
-# Corporal Bello (PIN 123456) taps "Voting don start" over USSD
-curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=a&phoneNumber=%2B2348051234567&text=6*123456*3*1'
-# a voter checks the unit over USSD (Pidgin, PU code digits only)
+# a voter checks a polling unit (Pidgin menu, code digits only)
 curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=b&phoneNumber=%2B2348031234567&text=2*041513001'
-# Mama Chioma ends her pairing with the release code her Buddy gave her
-curl -XPOST localhost:4000/webhooks/at/local/ussd -d 'sessionId=c&phoneNumber=%2B2348090000000&text=7*CHIOMA'
-curl localhost:4000/v1/units/04-15-13-001/status
 ```
 
-## Where each part of the Build Doc lives
+## Data
 
-| Build Doc | Code |
-|---|---|
-| §3.1 Gap Map | `services/wards.ts`, `services/scoring.ts` (readiness), `routes/public.ts` `/gapmap/*` |
-| §3.2 / §6 Carry Buddy, checklist, matching | `services/buddy.ts`, `routes/buddies.ts` |
-| §3.3 Accessibility, volunteer assist | `services/buddy.ts#requestAssist`, `/media`, `/admin/volunteers` |
-| §4.1 / §7.1 Failure Forecast | `services/scoring.ts#scoreRisk` (logistic baseline, additive weather/insecurity, top-two factors), `services/risk.ts`, `providers/weather.ts`, retraining in `services/riskTraining.ts` + `cli/train-risk.ts` |
-| §4.2 Buddy Alerts (T-48h and morning) | `services/risk.ts#sendRiskBriefings`, `worker.ts` schedules |
-| §5.1 Tracker | `services/tracker.ts`, `routes/tracker.ts` |
-| §5.2 Nudges through the Buddy | `services/tracker.ts#fanOutStatusChange`, `services/escalation.ts#runStalledCheck` |
-| §5.3 Auto-escalation | `services/escalation.ts#runEscalationCheck` (per-zone thresholds, idempotent) |
-| §7.2 Nudge Engine | `services/nudgeEngine.ts` (Gemini → Groq → template, non-partisan blocklist, length rules), `services/templates.ts` |
-| §8 USSD / SMS fallback / offline queue | `services/ussd.ts`, `services/messaging.ts`, `/tracker/sync` |
-| §9 Data model | `backend/prisma/schema.prisma` |
-| §11 Ward Report Card, Last Mile Fund | `services/reportCard.ts`, `/reports/*`, `/admin/fund/*` |
-| §12 Retention (90 days) | `services/retention.ts` |
-| §13 Pilot metrics | `GET /v1/admin/dashboard` |
+| Data | Type | Licence and source |
+|---|---|---|
+| Polling-unit codes, names and GPS (177,299 units; demo loads 615) | **Public** (INEC CVR portal, independently cross-checked, 99.5% match) | See `backend/data/inec/SOURCES.md` |
+| Registered voters and distances per unit | **Synthetic**: the organisers' `polling_units_synthetic.csv` | Hackathon starter pack |
+| PVC, turnout, late-opening history, BVAS and flood history | **Synthetic** (seeded generator), labelled illustrative in the app | Ours |
+| Translation test set | **Synthetic**: the organisers' `voter_info_faq_multilingual.csv` | Hackathon starter pack |
+| Demo people (Emeka, Mama Chioma, Corporal Bello) | **Fictional** | Ours |
 
-## Design decisions worth knowing
+**No personal or live-system data** is used to build or evaluate anything. See **[DATASHEET.md](DATASHEET.md)**.
 
-- **Phone numbers.** The doc says to store SHA-256 hashes only, but Buddies, reporters and observers must be messaged later. So we store a **peppered HMAC-SHA256** for lookup (plain SHA-256 of a phone number can be reversed by brute force) plus an **AES-256-GCM ciphertext** only for people we message. Riders never have a phone stored.
-- **Rider names never reach the LLM.** The model sees `{rider}`, and the name is substituted after validation.
-- **USSD is stateless.** Each step is re-derived from Africa's Talking's `text`. Reporter PINs are 6 digits and re-checked at every step: 5 wrong tries pause the phone for 15 minutes, 10 lock the account until a coordinator resets the PIN. The final step is idempotent per session.
-- **Unit status is per election** (`UnitElectionState`), so a new election starts clean and history is kept.
-- **Tracker taps:** only accepted on the active election's day. The newest *submission* time drives current status. `votingStartedAt` keeps the earliest start. Late syncs are flagged `syncedLate`. Every update is a conditional write, so concurrent taps cannot overwrite a newer status.
-- **Escalation only covers units with a verified reporter** (or any tap). Silence at an unwatched unit means "no data", not "not started". Each alert is claimed once by a unique key, sent by SMS and email, and retried until every recipient succeeds; after `ESCALATION_MAX_ATTEMPTS` a Sentry alert is raised. "Problem" taps escalate too, at most once an hour per unit.
-- **WhatsApp 24-hour window.** Free text (LLM or template) is only sent within 24 h of the Buddy's last message. Outside it, the matching Meta-approved template is sent (`docs/whatsapp-templates.md`). If Meta says the window is closed, the send falls back to the template.
-- **LLM guardrails.** Election-day status and escalation messages always use templates. The LLM only writes in `LLM_LANGUAGES` (en, pcm by default). Output is rejected if it contains a link, a partisan term (in any of the five languages, ignoring diacritics), or any number or time that was not in the facts. Results are cached per template and facts, so a fan-out to 500 Buddies makes one LLM call.
-- **Report card baseline** is the readiness score snapshotted when the election is activated, and never-opened units count as 3 hours late once the threshold has passed. Fund disbursement requires a baseline.
-- **Riders can leave without their Buddy.** Each Rider has a 6-character release code (shown to the Buddy to pass on), usable by USSD option 7 or by a coordinator.
-- **Readiness** = 0.8 × PVC coverage + 0.2 × historical turnout − relocation penalty. **Report card** = 40% readiness + 35% opening (0 at 3 h late) + 25% turnout. Weights are re-normalised while a component is missing. The constants are in `services/scoring.ts`, and the unit tests reproduce the doc's demo numbers.
+## How it works
 
-## Before the pilot
+Full design, STRIDE table and decision log: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
-- Hausa, Yoruba and Igbo: `npm run i18n:translate` drafts translations with Groq into `backend/data/i18n/`. They are only used once a native speaker reviews them and sets `reviewedBy` (see `data/i18n/README.md`). Audio guides are spoken with YarnGPT (`tools/audio/`). WhatsApp voice notes are transcribed with Groq Whisper.
-- Load test results and capacity planning: `docs/load-test.md`.
-- Wards and polling units are **real INEC data** (`backend/data/inec/`, 177k units with GPS; see `SOURCES.md`). The seed loads Nnewi South and Nnewi North. `npm run import:inec -- --state <State>` loads any state. Ward statistics (registered voters, PVCs, turnout) and unit risk history in the seed are still **illustrative**: load INEC's official figures before the pilot.
-- The risk weights are hand-set placeholders until `npm run risk:train` is run on historical INEC data (§7.1).
-- WhatsApp templates in `docs/whatsapp-templates.md` must be approved in Meta Business Manager, and `WHATSAPP_TEMPLATE_LOCALES` set to the locale each was approved under.
-- Observer email alerts need `SMTP_URL`; without it they are logged.
-- Check `GEMINI_MODEL` against Google's current model list before the pilot.
-- Audio guide generation (TTS) is out of scope for the API. Assets are registered by URL via `/v1/admin/media`.
+- **Backend:** Express 5, TypeScript, Prisma and PostgreSQL, BullMQ and Redis.
+- **Frontend:** React 19, Vite and Leaflet, as a PWA.
+- **AI**
+  - **Nudge engine.** For reminders, checklist steps and risk briefings in English and Pidgin, an LLM writes the message (Gemini, then Groq `openai/gpt-oss-120b`).
+    - **Guardrails.** Every output is checked: no partisan terms, no links, no number or time that isn't in the facts, and length limits.
+    - **Fallback.** On any failure, the **reviewed template** is sent. Election-day messages and the Hausa, Yoruba and Igbo text are always templates.
+  - **Risk model.** A logistic baseline over unit history, plus weather and insecurity, explained by its top two factors.
+  - **Translation.** Groq drafts Hausa, Yoruba and Igbo for native-speaker review.
+  - **Speech.** Groq Whisper transcribes WhatsApp voice notes, and YarnGPT voices the audio guides.
+- **Channels:** WhatsApp (Twilio sandbox; Meta Cloud API supported), Africa's Talking SMS and USSD, and the web app.
+
+## Results
+
+From **[docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md)**. Every number is reproducible with the commands listed there.
+
+RESULTS_TABLE
+
+## Safety, privacy and limitations
+
+See **[SAFETY_AND_LIMITATIONS.md](SAFETY_AND_LIMITATIONS.md)** (risk register, NDPA notes, limitations, conditions for further testing) and **[MODEL_CARD.md](MODEL_CARD.md)**.
+
+**Human oversight points**
+
+- coordinators verify reporters and assign volunteers;
+- the INEC ward desk and CSO situation room receive escalations and decide;
+- native speakers review translations.
+
+**This prototype is not approved for operational electoral deployment.**
+
+## Accessibility and languages
+
+- **Languages.**
+  - English and Nigerian Pidgin: reviewed.
+  - Hausa, Yoruba and Igbo: machine drafts awaiting native-speaker review. The app says so, and production refuses to serve unreviewed text.
+- **Accessibility.**
+  - Automated WCAG 2.2 AA audit (axe-core) on 7 pages: no violations after the fix in this release.
+  - Assistance types: walking help, audio, sign language. Recording one requires the Rider's consent.
+  - Audio guides in English and Pidgin (5 topics).
+  - Plain-language and "simplified" literacy mode.
+- **Low bandwidth.**
+  - 217 KB first load; about 5 s on emulated 2G.
+  - Works offline after the first visit (PWA), and the tracker queues taps for later sync.
+  - USSD and SMS for basic phones.
+
+## Team and contributions
+
+| Name | Role | GitHub |
+|---|---|---|
+| Michelle | Backend, AI and data, deployment, documentation | [@Michvista](https://github.com/Michvista) |
+| Crane04 | Frontend (React web app, PWA) | [@Crane04](https://github.com/Crane04) |
+
+## Licence and acknowledgements
+
+- **Code:** MIT ([LICENSE](LICENSE)).
+- **Docs, translations and audio:** CC BY 4.0 ([LICENSE-DOCS.md](LICENSE-DOCS.md)).
+- **Hackathon starter pack** (`data/`, `notebooks/`, `src/ai4elections/`, `docs/01_*` to `05_*`): Rise Networks AI Labs, see [docs/hackathon/README.md](docs/hackathon/README.md).
+- **Third parties.**
+  - Polling-unit data: INEC, via the public CVR portal.
+  - Map tiles: © OpenStreetMap contributors.
+  - Messaging, AI and speech services: Twilio, Africa's Talking, Google Gemini, Groq and YarnGPT.
+
+**AI-tool assistance disclosure**
+
+- **What was AI-assisted.** AI coding assistants were used to help write parts of the code, tests and documentation.
+- **How it was checked.** Every change was reviewed by the team, and is covered by the automated test suite (77 tests, run in CI on every push) and a live smoke test of the hosted API.
+- **Evaluation numbers** come only from the scripts in this repository.
+- **AI inside the product** (the LLM nudges, translation drafts, transcription and text-to-speech) is described in [MODEL_CARD.md](MODEL_CARD.md).

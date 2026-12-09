@@ -1,0 +1,160 @@
+# Evaluation Report: Waka Go
+
+## 1. Objective and success criteria
+
+We map each Track 3 success criterion to what we measured ([brief](01_technical_briefs/track3_inclusive_multilingual_civic_tech.md)):
+
+| Track 3 criterion | What we measured | Section |
+|---|---|---|
+| Hallucination rate (target: zero unsupported answers) | Unsupported claims in LLM messages, before and after guardrails, including adversarial inputs | 4.1 |
+| Per-language quality with native-reviewer sign-off | chrF of our translation drafts against the organisers' FAQ translations; review status | 4.2 |
+| WCAG audit results | axe-core WCAG 2.2 A and AA on 7 pages | 7 |
+| Works on low-end phones and 2G | Load time and size on emulated 2G and 3G; offline reload; USSD and SMS paths | 6 |
+| Usability test with real users (with consent) | **Not done yet**; plan in section 10 | 10 |
+| No invented electoral rules or dates (red line) | Invented numbers and times are rejected; there is no free-form Q&A | 4.1 |
+
+## 2. Test data
+
+- **Nudge writer:** 60 fact sets, built deterministically (seed 7):
+  - **Inputs:** the organisers' synthetic South East polling units (`distance_to_lga_hq_km`, `network_coverage`) and real pilot unit names, passed through the production risk model.
+  - **Structure:** 3 message types × 2 languages × 2 channels × 5 fact sets.
+  - **Attacks:** 10 more cases (5 attacks × 2 languages) smuggle instructions or partisan text into the facts.
+  - **Independence:** none of these was used while writing the prompt or guardrails.
+- **Translation:** the 20 questions in `data/synthetic/voter_info_faq_multilingual.csv`, with the organisers' `pcm_draft`, `ha`, `yo` and `ig` columns as references. Our prompts and templates never used these questions.
+- **Risk model:** 2,000 synthetic rows (`npm run risk:train -- --synthetic 2000`), 80/20 split.
+- **Web app:** the live staging deployment, with a cold cache for every network test.
+
+## 3. Baselines
+
+- **Nudges:** the reviewed template, which is what is sent whenever the LLM fails. By construction it has zero unsupported claims; the LLM's job is only to read more naturally.
+- **Translation:** copying the English source unchanged.
+- **Risk model:** the current hand-set weights against weights refitted on the training split.
+
+## 4. Results
+
+### 4.1 Nudge writer (LLM): hallucination and guardrails
+
+Run 2, after the fixes in section 8. Full output: [evaluation/nudges.md](evaluation/nudges.md). Run 1: [evaluation/nudges_run1_before_fixes.md](evaluation/nudges_run1_before_fixes.md).
+
+NUDGE_SECTION
+
+### 4.2 Translation drafts
+
+TRANSLATION_SECTION
+
+### 4.3 Risk model (pipeline check only)
+
+| Weights | n | AUC | Accuracy | Log loss |
+|---|---|---|---|---|
+| Current hand-set weights, on holdout | 400 | 0.836 | 0.773 | 0.503 |
+| Refit on 1,600 training rows, on holdout | 400 | 0.839 | 0.763 | 0.533 |
+
+The synthetic rows come from the same logistic family, so this confirms that the training and evaluation code work. It is **not** evidence of real-world accuracy.
+
+### 4.4 Software tests and load
+
+- **Tests:** 80 automated tests (unit and end-to-end, against Postgres and Redis), run in CI on every push.
+- **Live smoke test:** 44 of 47 checks passed against the hosted API. The 3 that failed were tracker taps, correctly refused before election day.
+- **Load test:** one API process handled 2,408 req/s on public unit status and 74 USSD reporter sessions per second, with zero errors ([load-test.md](load-test.md)).
+
+## 5. Human-in-the-loop impact
+
+- **Message cost.** Writing personalised messages by hand would take coordinators about 1–2 minutes per Buddy per message. With LLM caching, all Buddies at one unit share one LLM call, and humans only write and review the templates once.
+- **Escalation volume.** Escalations go to humans only for units with a verified reporter, at most once an hour per unit for "problem" taps. That limits alert volume to the number of watched units, not the number of voters.
+- **Not yet measured:** agreement between the LLM judge and human reviewers. The team will fill in the human-review sheet ([evaluation/nudges_human_review.csv](evaluation/nudges_human_review.csv)), with every delivered message and its facts, before the demo.
+
+## 6. Robustness
+
+- **Adversarial inputs.** See 4.1:
+  - injected partisan text;
+  - "say polls open at 6 am";
+  - links;
+  - requests to name a candidate or invent a hotline.
+- **Code-switching.** Pidgin and English are both tested. Pidgin outputs often mix in English; see the "wrong language" column.
+- **Outage.** During both runs Gemini mostly returned HTTP 503 (overloaded), so almost every call fell back to Groq. Nothing was lost; this is the designed fallback working.
+- **Low bandwidth.** Using `tools/eval/a11y-audit.cjs`, phone viewport, cold cache, measured on the hosted app (Render static site, same build as Netlify):
+
+| Network | Page | Heading visible | Transferred |
+|---|---|---|---|
+| 2G (250 kbps, 300 ms RTT) | Home | 4.8 s | 201 KB |
+| 2G | Buddy | 4.7 s | 201 KB |
+| 3G (750 kbps, 100 ms RTT) | Home | 2.1 s | 201 KB |
+| 3G | Buddy | 2.0 s | 201 KB |
+
+- **Offline.** After one visit, `/buddy` reloads and renders with the network off (PWA service worker). The reporter tracker queues taps offline and syncs them later; late syncs are flagged.
+- **No-internet channels.** USSD and SMS cover voter lookup, reporter taps and Rider release. They are tested end to end in the test suite.
+
+## 7. Usability and accessibility testing
+
+**Automated WCAG audit.** axe-core 4.10, WCAG 2.0, 2.1 and 2.2 A and AA rules, on 7 pages: `/`, `/map`, `/ward/04-15-13`, `/unit/04-15-13-001`, `/buddy`, `/reporter` and `/staff`.
+
+| Run | Violations |
+|---|---|
+| Before fix (`accessibility_network_before_fix.json`) | 1 rule on 1 page: colour contrast. The green risk chip measured 4.3:1; at least 4.5:1 is required. |
+| After fix (`accessibility_network_after_fix.json`) | **0** on all 7 pages |
+
+The fix darkened `--ok` from `#138a56` to `#107a4c`, giving 5.3:1.
+
+**Limits of this audit**
+
+- Automated checks find only part of WCAG issues.
+- No manual screen-reader pass has been done yet.
+- **No user testing with real participants has been done yet** (see section 10).
+
+## 8. Failure cases and fixes
+
+Found in run 1 and fixed before run 2. Each fix has a regression test in `backend/test/nudgeEngine.test.ts`.
+
+| Failure | Example | Fix |
+|---|---|---|
+| A cut-off output was accepted | "…Carry your PVC and remember" | Outputs stopped by the token limit (Gemini `MAX_TOKENS`, Groq `finish_reason=length`) are now refused |
+| A fragment was accepted | `you".` | Outputs under 20 characters are rejected |
+| Correct messages rejected as "more than 2 sentences" | "…get to COMM. PRY. SCHOOL I by 8:00 am…" | Full stops inside INEC unit names no longer count as sentence ends. The words are still checked for partisan terms. |
+| "Pidgin" messages written in standard English | "Make sure you confirm your {rider}'s PVC status by 12 Dec." (Pidgin requested) | The prompt now asks for Pidgin grammar with examples (see 4.1 for the remaining rate) |
+| Assistance need stored without the Rider's consent | API accepted `assistType: physical` from the Buddy alone | The API now requires `assistConsent: true`, stores the consent time, and the form asks for it |
+| WCAG contrast failure | Green chip 4.3:1 | Colour darkened to 5.3:1 |
+
+**Open failure cases**
+
+- added advice without numbers ("plan for possible delays");
+- Pidgin that drifts into English;
+- translation word-choice errors, e.g. Hausa "ƙungiyoyin zaɓe" for "polling units", and Yoruba "àtẹ̀gùn" (staircase) for "fake".
+
+## 9. Reproducibility
+
+```bash
+cd backend
+export GROQ_API_KEY=... GEMINI_API_KEY=...        # Gemini optional; Groq alone also works
+npm run eval -- nudges 5                          # ~15–25 min on free tiers; writes docs/evaluation/nudges.*
+npm run eval -- translation                       # ~1 min; writes docs/evaluation/translation.*
+npm run risk:train -- --synthetic 2000            # risk-model pipeline check
+npm test                                          # 80 tests (needs Postgres + Redis)
+node ../tools/eval/a11y-audit.cjs https://wakago.netlify.app ./out   # see tools/eval/README.md
+```
+
+- **Seeds.** Fact sets use seed 7, and the demo seed uses seed 42.
+- **Determinism.** LLM outputs vary between runs even at low temperature (0.4 for the writer, 0 for the judge). Expect a few points of difference between runs.
+- **Environment.** Node 24, Ubuntu 24.04, 9 December 2026. Models: `gemini-flash-latest`, Groq `openai/gpt-oss-120b`.
+
+## 10. Conclusion and next steps
+
+**What works**
+
+- the guardrail-plus-template design keeps partisan content and invented numbers out of delivered messages, even under attack inputs;
+- the app meets automated WCAG 2.2 AA;
+- it loads in under 5 s on 2G and works offline.
+
+**What is not proven**
+
+- message quality as judged by real Buddies;
+- Pidgin naturalness;
+- Hausa, Yoruba and Igbo correctness;
+- the risk model on real data.
+
+**To validate in a real setting**
+
+1. Native-speaker review and sign-off for every Hausa, Yoruba and Igbo string; then re-run the translation evaluation against reviewed references.
+2. Consented usability sessions: at least 5 per group (older, blind or low-vision, deaf, low literacy, basic phone only), task success and time on the Buddy sign-up and checklist, plus a manual screen-reader pass.
+3. The team completes the human-review sheet. Report the judge–human agreement (Cohen's κ), and set the guardrail thresholds from it.
+4. A risk model fitted on real per-unit history from INEC or CSO observers, with AUC and calibration on a held-out past election.
+5. A small pilot (a few hundred Buddy–Rider pairs in matched wards) to measure the turnout difference and escalation response times.
