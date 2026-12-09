@@ -56,7 +56,7 @@ PATCH accepts any of `name, unitCode, languagePref, literacyLevel, availability,
 | | |
 |---|---|
 | `GET /v1/buddies/me/riders` | list of Rider. Each includes `releaseCode`: show it to the Buddy to pass on, so the Rider can leave by USSD (`*…# → 7`) without the Buddy. |
-| `POST /v1/buddies/me/riders` | `{ name?, unitCode?, pvcStatus: unknown\|confirmed\|uncollected, assistNeeded, assistType: none\|audio\|nsl\|physical, availability }` → 201 Rider. 400 if the unit is outside the Buddy's ward. 409 if the Buddy already has their maximum (default 1). |
+| `POST /v1/buddies/me/riders` | `{ name?, unitCode?, pvcStatus: unknown\|confirmed\|uncollected, assistNeeded, assistType: none\|audio\|nsl\|physical, assistConsent?, availability }` → 201 Rider. 400 if the unit is outside the Buddy's ward, or if an assistance need is given without `assistConsent: true` (the Rider agreed it may be recorded; it is disability-related data). 409 if the Buddy already has their maximum (default 1). |
 | `PATCH /v1/buddies/me/riders/:id` | same fields, all optional. Setting `pvcStatus: "confirmed"` raises the ward's Gap Map score. Setting `unitCode` ticks the "polling unit" checklist item. |
 | `DELETE /v1/buddies/me/riders/:id` | dissolve the pair (204) |
 

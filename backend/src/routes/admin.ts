@@ -306,6 +306,8 @@ adminRouter.post('/riders/unmatched', requireStaff('admin', 'cso', 'coordinator'
     pvcStatus: z.enum(['unknown', 'confirmed', 'uncollected']).default('unknown'),
     assistNeeded: z.boolean().default(false),
     assistType: z.enum(['none', 'audio', 'nsl', 'physical']).default('none'),
+    /** the person agreed that their assistance need may be recorded */
+    assistConsent: z.boolean().optional(),
     availability: z.enum(['morning', 'afternoon', 'evening', 'anytime']).default('anytime'),
   }));
   const r = await createUnmatchedRider({ ...i, inecWardCode: i.wardCode, inecPuCode: i.unitCode });

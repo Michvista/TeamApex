@@ -5,7 +5,7 @@ import { hashPhone } from '../lib/crypto.js';
 import { badRequest, forbidden } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { body } from '../lib/validate.js';
-import { addRider, dissolveRider, ownedRider, registerBuddy, resolveWardAndUnit, setPvcStatus, updateChecklistItem } from '../services/buddy.js';
+import { addRider, dissolveRider, ownedRider, registerBuddy, resolveWardAndUnit, setPvcStatus, updateChecklistItem, assistFields } from '../services/buddy.js';
 import { activeElection } from '../services/elections.js';
 import { getUnitRisk, recommendedArrival } from '../services/risk.js';
 import { getUnitStatus } from '../services/tracker.js';
@@ -135,6 +135,8 @@ const riderInput = z.object({
   pvcStatus: z.enum(['unknown', 'confirmed', 'uncollected']).default('unknown'),
   assistNeeded: z.boolean().default(false),
   assistType: z.enum(['none', 'audio', 'nsl', 'physical']).default('none'),
+  /** the Rider agreed that their assistance need may be recorded */
+  assistConsent: z.boolean().optional(),
   availability: availability.default('anytime'),
 });
 
@@ -154,8 +156,9 @@ buddyRouter.patch('/me/riders/:riderId', async (req, res) => {
   const data: Record<string, unknown> = {};
   if (i.name !== undefined) data.name = i.name;
   if (i.availability) data.availability = i.availability;
-  if (i.assistNeeded !== undefined) data.assistNeeded = i.assistNeeded;
-  if (i.assistType) data.assistType = i.assistType;
+  if (i.assistNeeded !== undefined || i.assistType) {
+    Object.assign(data, assistFields({ assistNeeded: i.assistNeeded ?? (i.assistType ? i.assistType !== 'none' : rider.assistNeeded), assistType: i.assistType ?? rider.assistType, assistConsent: i.assistConsent ?? (rider.assistConsentAt != null && !i.assistType) }));
+  }
   if (i.unitCode) {
     const ward = await prisma.ward.findUniqueOrThrow({ where: { id: rider.wardId } });
     data.unitId = (await resolveWardAndUnit(ward.inecWardCode, i.unitCode)).unitId;

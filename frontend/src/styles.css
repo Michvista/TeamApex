@@ -27,7 +27,7 @@
   --amber: #ec8b0f;
   --amber-ink: #9a5300;
   --amber-soft: #fdf0dc;
-  --ok: #138a56;
+  --ok: #107a4c; /* 5.3:1 on the page background (WCAG AA) */
   --ok-soft: #e2f4ea;
 
   --display: 'Bricolage Grotesque Variable', system-ui, sans-serif;

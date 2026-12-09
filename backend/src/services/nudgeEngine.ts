@@ -211,6 +211,13 @@ export function personalise(text: string, riderName: string | null | undefined, 
   return text.replaceAll(RIDER, name);
 }
 
+/** Clean raw LLM output and run every guardrail on it (shared with the evaluation CLI). */
+export function checkLlmOutput(raw: string, facts: NudgeFacts, channel: 'whatsapp' | 'sms'): ValidationResult & { text: string } {
+  const text = raw.replace(/^["'“”]+|["'“”]+$/g, '').trim();
+  const allowed = allowedDigitGroups([facts.score, facts.time, facts.arrival, facts.deadline, facts.office, facts.item, facts.unitName, ...(facts.reasons ?? [])]);
+  return { text, ...validateMessage(text.replaceAll(RIDER, 'X'), channel, allowed) };
+}
+
 const cacheKey = (i: ComposeInput) =>
   `nudgecache:${crypto
     .createHash('sha256')
@@ -238,9 +245,7 @@ export async function compose(input: ComposeInput): Promise<Composed> {
   if (!out) {
     result = template();
   } else {
-    const cleaned = out.text.replace(/^["'“”]+|["'“”]+$/g, '').trim();
-    const allowed = allowedDigitGroups([facts.score, facts.time, facts.arrival, facts.deadline, facts.office, facts.item, facts.unitName, ...(facts.reasons ?? [])]);
-    const v = validateMessage(cleaned.replaceAll(RIDER, 'X'), channel, allowed);
+    const { text: cleaned, ...v } = checkLlmOutput(out.text, facts, channel);
     if (v.ok) result = { text: cleaned, generatedBy: out.provider };
     else {
       await recordLlm('rejected');

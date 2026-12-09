@@ -98,8 +98,11 @@ describe('Scene 1: Gap Map flags the ward, Buddy registers and confirms PVC', ()
     // different ward unit is refused: "the system confirms both are in the same ward"
     await request(app).post('/v1/buddies/me/riders').set('Authorization', `Bearer ${reg.body.token}`)
       .send({ unitCode: '04-14-01-001' }).expect(400);
+    // an assistance need is disability-related data: refused unless the Rider agreed
+    await request(app).post('/v1/buddies/me/riders').set('Authorization', `Bearer ${reg.body.token}`)
+      .send({ name: 'Baba', unitCode: '04-15-13-002', assistNeeded: true, assistType: 'physical' }).expect(400);
     const rider = await request(app).post('/v1/buddies/me/riders').set('Authorization', `Bearer ${reg.body.token}`)
-      .send({ name: 'Baba', unitCode: '04-15-13-002', pvcStatus: 'uncollected', assistNeeded: true, assistType: 'physical' }).expect(201);
+      .send({ name: 'Baba', unitCode: '04-15-13-002', pvcStatus: 'uncollected', assistNeeded: true, assistType: 'physical', assistConsent: true }).expect(201);
     expect(rider.body.checklist.map((c: { key: string }) => c.key)).toEqual(['pvc_status', 'polling_unit', 'collection_deadline', 'assist_plan']);
     expect(rider.body.assist).toEqual({ status: 'matched', type: 'physical' });
 

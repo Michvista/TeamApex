@@ -102,7 +102,21 @@ export interface AddRiderInput {
   pvcStatus: PvcStatus;
   assistNeeded: boolean;
   assistType: Rider['assistType'];
+  /** The Rider agreed that their assistance need may be recorded. Required whenever one is given. */
+  assistConsent?: boolean;
   availability: Availability;
+}
+
+/**
+ * An assistance need (walking help, audio, sign language) is disability-related data, so it is only
+ * stored when the Rider agreed to it. Returns the fields to write.
+ */
+export function assistFields(i: { assistNeeded?: boolean; assistType?: Rider['assistType']; assistConsent?: boolean }) {
+  const needed = !!i.assistNeeded && !!i.assistType && i.assistType !== 'none';
+  if (needed && i.assistConsent !== true) throw badRequest('Ask your Rider first: an assistance need is only recorded if they agree (assistConsent: true)');
+  return needed
+    ? { assistNeeded: true, assistType: i.assistType!, assistConsentAt: new Date() }
+    : { assistNeeded: false, assistType: 'none' as const, assistConsentAt: null };
 }
 
 export async function addRider(buddyId: string, i: AddRiderInput) {
@@ -123,8 +137,7 @@ export async function addRider(buddyId: string, i: AddRiderInput) {
         unitId,
         name: i.name ?? null,
         pvcStatus: i.pvcStatus,
-        assistNeeded: i.assistNeeded,
-        assistType: i.assistNeeded ? i.assistType : 'none',
+        ...assistFields(i),
         availability: i.availability,
       },
     });
@@ -322,8 +335,7 @@ export async function createUnmatchedRider(input: AddRiderInput & { inecWardCode
       unitId,
       name: input.name ?? null,
       pvcStatus: input.pvcStatus,
-      assistNeeded: input.assistNeeded,
-      assistType: input.assistNeeded ? input.assistType : 'none',
+      ...assistFields(input),
       availability: input.availability,
       awaitingMatch: true,
       releaseCode: newReleaseCode(),

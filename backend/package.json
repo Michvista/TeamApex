@@ -24,7 +24,8 @@
     "import:inec": "tsx src/cli/import-inec.ts",
     "i18n:translate": "tsx src/cli/translate.ts",
     "media:register": "tsx src/cli/register-media.ts",
-    "audio:yarngpt": "tsx src/cli/audio-yarngpt.ts"
+    "audio:yarngpt": "tsx src/cli/audio-yarngpt.ts",
+    "eval": "tsx src/cli/eval.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

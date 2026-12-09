@@ -272,6 +272,8 @@ model Rider {
   pvcStatus     PvcStatus    @default(unknown)
   assistNeeded  Boolean      @default(false)
   assistType    AssistType   @default(none)
+  /// When the Rider agreed that their assistance need may be recorded (disability-related data, NDPA 2023)
+  assistConsentAt DateTime?
   availability  Availability @default(anytime)
   /// When true the Rider came in without a Buddy and is waiting to be matched
   awaitingMatch Boolean      @default(false)

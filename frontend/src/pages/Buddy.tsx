@@ -218,7 +218,7 @@ function RiderSection({ riders, buddy, onChange }: { riders: ReturnType<typeof u
 function AddRider({ buddy, onDone }: { buddy: BuddyT; onDone: () => void }) {
   const wardCode = buddy.ward?.code ?? buddy.wardCode
   const units = useApi<Unit[]>(wardCode ? `/v1/units?wardCode=${wardCode}` : null)
-  const [f, setF] = useState({ name: '', unitCode: buddy.unit?.code ?? buddy.unitCode ?? '', pvcStatus: 'unknown', assistNeeded: false, assistType: 'none' })
+  const [f, setF] = useState({ name: '', unitCode: buddy.unit?.code ?? buddy.unitCode ?? '', pvcStatus: 'unknown', assistNeeded: false, assistType: 'none', assistConsent: false })
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent) {
@@ -240,8 +240,14 @@ function AddRider({ buddy, onDone }: { buddy: BuddyT; onDone: () => void }) {
         <div className="seg">{[['unknown', "Don't know"], ['uncollected', 'Not collected'], ['confirmed', 'Has it']].map(([v, l]) => <button type="button" key={v} className={f.pvcStatus === v ? 'on' : ''} onClick={() => setF({ ...f, pvcStatus: v })}>{l}</button>)}</div>
       </div>
       <div className="field"><span>Do they need help on the day?</span>
-        <div className="seg">{[['none', 'No'], ['physical', 'Walking help'], ['audio', 'Audio guide'], ['nsl', 'Sign language']].map(([v, l]) => <button type="button" key={v} className={f.assistType === v ? 'on' : ''} onClick={() => setF({ ...f, assistType: v, assistNeeded: v !== 'none' })}>{l}</button>)}</div>
+        <div className="seg">{[['none', 'No'], ['physical', 'Walking help'], ['audio', 'Audio guide'], ['nsl', 'Sign language']].map(([v, l]) => <button type="button" key={v} className={f.assistType === v ? 'on' : ''} onClick={() => setF({ ...f, assistType: v, assistNeeded: v !== 'none', assistConsent: false })}>{l}</button>)}</div>
       </div>
+      {f.assistType !== 'none' ? (
+        <label className="check">
+          <input type="checkbox" checked={f.assistConsent} onChange={(e) => setF({ ...f, assistConsent: e.target.checked })} required />
+          <span>{f.name || 'My Rider'} agreed that I can record this, so a trained volunteer can help on the day.</span>
+        </label>
+      ) : null}
       {err ? <p className="field-error">{err}</p> : null}
       <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Saving…' : 'Add Rider'}</button>
     </form>
