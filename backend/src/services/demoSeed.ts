@@ -8,7 +8,10 @@
  *   Admin dashboard user 08000000001
  *
  * NOT real: the people, and the ward statistics (registered voters, PVC
- * collected, past turnout) and unit risk history. INEC does not publish these
+ * collected, past turnout) and unit risk history. Registered voters and
+ * distances come from the hackathon organisers' synthetic pack
+ * (data/synthetic/polling_units_synthetic.csv, South East rows); the rest is
+ * drawn from a seeded random generator. INEC does not publish these
  * per ward/unit as open data; load official figures through
  * PATCH /v1/admin/wards/:code and POST /v1/admin/import/units before the pilot.
  */
@@ -27,6 +30,21 @@ const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 export const DEMO_ELECTION_DATE = process.env.DEMO_ELECTION_DATE ?? '2027-02-20';
 const ELECTION_DATE = DEMO_ELECTION_DATE;
+/** Changing this name makes staging reset its demo data on the next deploy (see cli/seed-if-empty.ts). */
+export const DEMO_ELECTION_NAME = 'Mock General Election (demo)';
+
+const SYNTHETIC_UNITS_FILE = fileURLToPath(new URL('../../data/synthetic/polling_units_synthetic.csv', import.meta.url));
+
+/** Unit attributes from the organisers' synthetic pack (fictional SIM-##### units), South East zone. */
+function syntheticUnitAttributes(): { registeredVoters: number; distanceKm: number }[] {
+  const [header, ...rows] = readFileSync(SYNTHETIC_UNITS_FILE, 'utf8').trim().split('\n');
+  const cols = header!.split(',');
+  const at = (name: string) => cols.indexOf(name);
+  return rows
+    .map((r) => r.split(','))
+    .filter((r) => r[at('zone')] === 'South East')
+    .map((r) => ({ registeredVoters: Number(r[at('registered_voters')]), distanceKm: Number(r[at('distance_to_lga_hq_km')]) }));
+}
 
 /** 14 days before the election, but never already past (a demo date can be days away). */
 function demoPvcDeadline(now = new Date()): Date {
@@ -66,7 +84,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
 
   const election = await prisma.election.create({
     data: {
-      name: 'General Election (demo)',
+      name: DEMO_ELECTION_NAME,
       date: new Date(ELECTION_DATE),
       pollOpenTime: '08:30',
       escalationThreshold: '10:00',
@@ -84,11 +102,13 @@ export async function seedDemo({ reset }: { reset: boolean }) {
   await importInecUnits(real);
   const wards = await prisma.ward.findMany({ where: { lga: { in: PILOT_LGAS } }, include: { units: true }, orderBy: { inecWardCode: 'asc' } });
 
+  const synthetic = syntheticUnitAttributes();
   let unitCounter = 0;
   for (const ward of wards) {
     // ILLUSTRATIVE figures until INEC's ward-level numbers are loaded
     const isStoryWard = ward.inecWardCode === STORY_WARD;
-    const registered = ward.units.length * (450 + Math.floor(rand() * 400));
+    const attrs = ward.units.map((_, i) => synthetic[(unitCounter + i) % synthetic.length]!);
+    const registered = attrs.reduce((sum, a) => sum + a.registeredVoters, 0);
     const coverage = isStoryWard ? 0.61 : 0.55 + rand() * 0.4;
     const turnout = 25 + rand() * 25;
     const pts = ward.units.filter((u) => u.lat != null && u.lng != null);
@@ -96,7 +116,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
     const lng = pts.reduce((s, u) => s + u.lng!, 0) / Math.max(1, pts.length);
 
     let relocated = 0;
-    for (const unit of ward.units) {
+    for (const [i, unit] of ward.units.entries()) {
       unitCounter++;
       const isStoryUnit = unit.inecPuCode === STORY_UNIT;
       const moved = !isStoryUnit && rand() < 0.03;
@@ -104,7 +124,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
       await prisma.pollingUnit.update({
         where: { id: unit.id },
         data: {
-          distanceToCollationKm: isStoryUnit ? 12 : Math.round(rand() * 25 * 10) / 10,
+          distanceToCollationKm: isStoryUnit ? 12 : attrs[i]!.distanceKm,
           histLateOpeningRate: isStoryUnit ? 0.3 : Math.round(rand() * 0.6 * 100) / 100,
           bvasFailuresPrior: isStoryUnit ? 2 : Math.floor(rand() * rand() * 3),
           floodedPrior: isStoryUnit ? true : rand() < 0.15,
