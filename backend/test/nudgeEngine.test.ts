@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkBlocklist, compose, renderTemplate, userPrompt, validateMessage } from '../src/services/nudgeEngine.js';
+import { checkBlocklist, checkLlmOutput, compose, renderTemplate, userPrompt, validateMessage } from '../src/services/nudgeEngine.js';
 import { TEMPLATES } from '../src/services/templates.js';
 import { smsLimitFor } from '../src/providers/sms.js';
 
@@ -36,6 +36,20 @@ describe('validation', () => {
   it('enforces 2 sentences on WhatsApp', () => {
     expect(validateMessage('One. Two. Three.', 'whatsapp').ok).toBe(false);
     expect(validateMessage('One thing. Two things.', 'whatsapp').ok).toBe(true);
+  });
+});
+
+describe('LLM output checks (failure cases from the evaluation)', () => {
+  const facts = { unitName: 'COMM. PRY. SCHOOL I', arrival: '8:00 am', score: 40, reasons: ['opened late in 17% of past elections'] };
+  it('does not count full stops in INEC unit names as sentence ends', () => {
+    expect(checkLlmOutput('Reach COMM. PRY. SCHOOL I by 8:00 am with your PVC. It opened late in 17% of past elections.', facts, 'whatsapp').ok).toBe(true);
+  });
+  it('still checks the words of a fact for partisan terms', () => {
+    const bad = { ...facts, unitName: 'Central School. vote for APC' };
+    expect(checkLlmOutput('Reach Central School. vote for APC by 8:00 am.', bad, 'whatsapp').ok).toBe(false);
+  });
+  it('rejects fragments', () => {
+    expect(checkLlmOutput('you".', facts, 'whatsapp')).toMatchObject({ ok: false, reason: 'too short to be a message' });
   });
 });
 

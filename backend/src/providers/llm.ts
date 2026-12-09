@@ -34,9 +34,11 @@ async function gemini(system: string, user: string): Promise<string> {
       }),
     });
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-    const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const json = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[] };
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
     if (!text) throw new Error('Gemini returned no text');
+    // a message cut off by the token limit can read fine but drop the end (e.g. the time); never use it
+    if (json.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error('Gemini output was truncated');
     return text;
   });
 }
@@ -57,9 +59,10 @@ async function groq(system: string, user: string): Promise<string> {
       }),
     });
     if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
-    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const json = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
     const text = json.choices?.[0]?.message?.content?.trim();
     if (!text) throw new Error('Groq returned no text');
+    if (json.choices?.[0]?.finish_reason === 'length') throw new Error('Groq output was truncated');
     return text;
   });
 }

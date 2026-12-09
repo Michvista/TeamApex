@@ -80,6 +80,7 @@ export function validateMessage(text: string, channel: 'whatsapp' | 'sms', allow
   const bl = checkBlocklist(text);
   if (!bl.ok) return bl;
   if (/https?:\/\/|www\./i.test(text)) return { ok: false, reason: 'contains a link' };
+  if (text.replace(/\{rider\}|X/g, '').trim().length < 20) return { ok: false, reason: 'too short to be a message' };
   // the message is read by the Buddy, so talking about "the Buddy" / "the Rider" in the third person reads wrong
   if (/\bthe (buddy|rider)\b/i.test(text)) return { ok: false, reason: 'refers to the Buddy or Rider in the third person' };
   // a phone number is one digit group when spaces/dashes are removed
@@ -157,6 +158,9 @@ export function systemPrompt(language: Language, literacy: LiteracyLevel, channe
   return [
     'You write short logistics messages for Waka Go, a strictly NON-PARTISAN Nigerian voter support service.',
     `Write ONLY in ${LANGUAGE_NAMES[language]}.`,
+    language === 'pcm'
+      ? 'Nigerian Pidgin is NOT standard English: use Pidgin grammar and words, e.g. "Make sure say you reach the unit early", "Abeg carry your PVC", "no forget", "e don", "wetin", "una".'
+      : '',
     literacy === 'simplified'
       ? 'Use very simple, everyday words a person with low literacy will understand. No jargon.'
       : 'Use clear, friendly, plain language.',
@@ -166,7 +170,9 @@ export function systemPrompt(language: Language, literacy: LiteracyLevel, channe
     'The reader IS the Buddy: speak to them directly as "you". Never write "the Buddy" or "the Rider".',
     `To refer to the person they are bringing to vote, write the placeholder ${RIDER} exactly; never invent a name.`,
     'Output only the message text: no quotes, no greeting labels, no emojis, no links.',
-  ].join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 const safeFacts = (facts: NudgeFacts) => {
@@ -215,7 +221,11 @@ export function personalise(text: string, riderName: string | null | undefined, 
 export function checkLlmOutput(raw: string, facts: NudgeFacts, channel: 'whatsapp' | 'sms'): ValidationResult & { text: string } {
   const text = raw.replace(/^["'“”]+|["'“”]+$/g, '').trim();
   const allowed = allowedDigitGroups([facts.score, facts.time, facts.arrival, facts.deadline, facts.office, facts.item, facts.unitName, ...(facts.reasons ?? [])]);
-  return { text, ...validateMessage(text.replaceAll(RIDER, 'X'), channel, allowed) };
+  // INEC unit names are full of abbreviations ("COMM. PRY. SCH."): drop their full stops so they
+  // don't count as sentence ends. Only the full stops are removed; the words are still checked.
+  let checked = text.replaceAll(RIDER, 'X');
+  for (const f of [facts.unitName, facts.item, facts.office]) if (f && f.includes('.')) checked = checked.replaceAll(f, f.replace(/\./g, ''));
+  return { text, ...validateMessage(checked, channel, allowed) };
 }
 
 const cacheKey = (i: ComposeInput) =>
