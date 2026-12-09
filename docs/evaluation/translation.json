@@ -1,0 +1,684 @@
+{
+  "date": "2026-12-09T01:28:28.199Z",
+  "model": "openai/gpt-oss-120b",
+  "summary": {
+    "pcm": {
+      "n": 20,
+      "chrF": 67.7,
+      "copyEnglishBaseline": 46.8,
+      "missing": 0,
+      "blocklistHits": 0
+    },
+    "ha": {
+      "n": 20,
+      "chrF": 49.5,
+      "copyEnglishBaseline": 11.6,
+      "missing": 0,
+      "blocklistHits": 0
+    },
+    "yo": {
+      "n": 20,
+      "chrF": 31.5,
+      "copyEnglishBaseline": 8.9,
+      "missing": 0,
+      "blocklistHits": 0
+    },
+    "ig": {
+      "n": 20,
+      "chrF": 49.1,
+      "copyEnglishBaseline": 10.2,
+      "missing": 0,
+      "blocklistHits": 0
+    }
+  },
+  "items": {
+    "pcm": [
+      {
+        "id": "FAQ-001",
+        "en": "How do I check if I am registered to vote?",
+        "ref": "How I fit check say I don register to vote?",
+        "hyp": "How I fit check say I don register to vote?",
+        "chrf": 100,
+        "copyChrf": 47.67769660071571
+      },
+      {
+        "id": "FAQ-002",
+        "en": "What documents do I need to register?",
+        "ref": "Wetin I go carry to register?",
+        "hyp": "Which documents I need to register?",
+        "chrf": 43.75820800903945,
+        "copyChrf": 43.38335009306161
+      },
+      {
+        "id": "FAQ-003",
+        "en": "How do I collect my Permanent Voter Card (PVC)?",
+        "ref": "How I go take my PVC?",
+        "hyp": "How I go collect my Permanent Voter Card (PVC)?",
+        "chrf": 31.96262574821397,
+        "copyChrf": 19.971301570295026
+      },
+      {
+        "id": "FAQ-004",
+        "en": "What if my PVC is lost or damaged?",
+        "ref": "Wetin I go do if my PVC loss or spoil?",
+        "hyp": "Wetin happen if my PVC loss or damage?",
+        "chrf": 50.56607995286009,
+        "copyChrf": 27.502261868106057
+      },
+      {
+        "id": "FAQ-005",
+        "en": "Can I vote without a PVC?",
+        "ref": "I fit vote if I no get PVC?",
+        "hyp": "I fit vote without PVC?",
+        "chrf": 46.40229830730147,
+        "copyChrf": 23.471505561288847
+      },
+      {
+        "id": "FAQ-006",
+        "en": "What time do polling units open and close?",
+        "ref": "Wetin be the time wey polling unit dey open and close?",
+        "hyp": "Which time polling units dey open and close?",
+        "chrf": 59.78181416280218,
+        "copyChrf": 53.20492075226424
+      },
+      {
+        "id": "FAQ-007",
+        "en": "How do I find my polling unit?",
+        "ref": "How I go find my polling unit?",
+        "hyp": "How I go find my polling unit?",
+        "chrf": 100,
+        "copyChrf": 77.59406338639748
+      },
+      {
+        "id": "FAQ-008",
+        "en": "Can I take a photo of my ballot?",
+        "ref": "I fit take photo of my ballot paper?",
+        "hyp": "I fit take picture of my ballot?",
+        "chrf": 55.762632225680676,
+        "copyChrf": 57.54513698685653
+      },
+      {
+        "id": "FAQ-009",
+        "en": "What support exists for voters with disabilities?",
+        "ref": "Wetin dey for people wey get disability to vote?",
+        "hyp": "Wetin support dey for voters wey get disability?",
+        "chrf": 57.54032149762919,
+        "copyChrf": 28.956707032356636
+      },
+      {
+        "id": "FAQ-010",
+        "en": "Can someone assist me to vote if I cannot see or read?",
+        "ref": "Person fit help me vote if I no fit see or read?",
+        "hyp": "Somebody fit help me vote if I no fit see or read?",
+        "chrf": 83.41267304269543,
+        "copyChrf": 42.63050799972971
+      },
+      {
+        "id": "FAQ-011",
+        "en": "How are results announced?",
+        "ref": "How dem dey announce results?",
+        "hyp": "How dem dey announce results?",
+        "chrf": 100,
+        "copyChrf": 54.40509345831453
+      },
+      {
+        "id": "FAQ-012",
+        "en": "Who can declare the official election result?",
+        "ref": "Who fit declare the official result?",
+        "hyp": "Who fit declare the official election result?",
+        "chrf": 86.01362877274659,
+        "copyChrf": 70.17078382256871
+      },
+      {
+        "id": "FAQ-013",
+        "en": "How do I report vote buying or intimidation?",
+        "ref": "How I go report say dem dey buy vote or dey threaten people?",
+        "hyp": "How I go report vote buying or intimidation?",
+        "chrf": 32.14021131054577,
+        "copyChrf": 22.685835039230092
+      },
+      {
+        "id": "FAQ-014",
+        "en": "Is my vote secret?",
+        "ref": "Na secret my vote be?",
+        "hyp": "My vote dey secret?",
+        "chrf": 48.72643774402307,
+        "copyChrf": 48.3878796823631
+      },
+      {
+        "id": "FAQ-015",
+        "en": "How can I tell if a viral election message is fake?",
+        "ref": "How I fit know say viral election message na fake?",
+        "hyp": "How I fit know if viral election message na fake?",
+        "chrf": 85.93476833171003,
+        "copyChrf": 58.22129117860826
+      },
+      {
+        "id": "FAQ-016",
+        "en": "Where can I find official election information?",
+        "ref": "Where I fit see correct election information?",
+        "hyp": "Where I fit find official election information?",
+        "chrf": 65.5965685939598,
+        "copyChrf": 58.61854189039264
+      },
+      {
+        "id": "FAQ-017",
+        "en": "Who is allowed to observe an election?",
+        "ref": "Who fit observe election?",
+        "hyp": "Who fit observe election?",
+        "chrf": 100,
+        "copyChrf": 56.62599053511068
+      },
+      {
+        "id": "FAQ-018",
+        "en": "What happens if I am in the queue when polls close?",
+        "ref": "Wetin go happen if I dey queue when polling close?",
+        "hyp": "Wetin go happen if I dey for queue when polling close?",
+        "chrf": 91.8651805026014,
+        "copyChrf": 49.88133870515128
+      },
+      {
+        "id": "FAQ-019",
+        "en": "Can I transfer my registration to a new location?",
+        "ref": "I fit move my registration go new place?",
+        "hyp": "I fit transfer my registration to new location?",
+        "chrf": 48.76300830533034,
+        "copyChrf": 44.883239090530424
+      },
+      {
+        "id": "FAQ-020",
+        "en": "Can I vote if I am outside my state?",
+        "ref": "I fit vote if I no dey my state?",
+        "hyp": "I fit vote if I dey outside my state?",
+        "chrf": 66.20319407795094,
+        "copyChrf": 49.32949704866401
+      }
+    ],
+    "ha": [
+      {
+        "id": "FAQ-001",
+        "en": "How do I check if I am registered to vote?",
+        "ref": "Ta ya zan duba ko na yi rajistar zaɓe?",
+        "hyp": "Ta yaya zan duba ko na yi rijista don kada kuri'a?",
+        "chrf": 61.42234894804789,
+        "copyChrf": 9.352555241626929
+      },
+      {
+        "id": "FAQ-002",
+        "en": "What documents do I need to register?",
+        "ref": "Wadanne takardu nake buƙata don yin rajista?",
+        "hyp": "Wadanne takardu nake bukata don yin rijista?",
+        "chrf": 79.77113678352069,
+        "copyChrf": 12.398171895815326
+      },
+      {
+        "id": "FAQ-003",
+        "en": "How do I collect my Permanent Voter Card (PVC)?",
+        "ref": "Ta ya zan karɓi Katina Zaɓe ta Dindindin (PVC)?",
+        "hyp": "Ta yaya zan karɓi Permanent Voter Card (PVC) na?",
+        "chrf": 36.91142810467573,
+        "copyChrf": 15.823101279757624
+      },
+      {
+        "id": "FAQ-004",
+        "en": "What if my PVC is lost or damaged?",
+        "ref": "Menene zan yi idan katin zaɓena (PVC) ya ɓace ko ya lalace?",
+        "hyp": "Me zai faru idan PVC na ya ɓace ko ya lalace?",
+        "chrf": 44.50975724729039,
+        "copyChrf": 8.832884799196105
+      },
+      {
+        "id": "FAQ-005",
+        "en": "Can I vote without a PVC?",
+        "ref": "Zan iya yin zaɓe ba tare da katin PVC ba?",
+        "hyp": "Zan iya kada kuri'a ba tare da PVC ba?",
+        "chrf": 46.38992921961949,
+        "copyChrf": 10.878481425082875
+      },
+      {
+        "id": "FAQ-006",
+        "en": "What time do polling units open and close?",
+        "ref": "Karfe nawa ake bude wuraren zaɓe da kulfe su?",
+        "hyp": "Wane lokaci ne za a buɗe kuma a rufe ƙungiyoyin zaɓe?",
+        "chrf": 19.960290017822608,
+        "copyChrf": 8.261418710764481
+      },
+      {
+        "id": "FAQ-007",
+        "en": "How do I find my polling unit?",
+        "ref": "Ta ya zan gano wajen da zan yi zaɓe (polling unit)?",
+        "hyp": "Ta yaya zan gano ƙungiyar zaɓe ta?",
+        "chrf": 32.21286489805839,
+        "copyChrf": 28.05368475781985
+      },
+      {
+        "id": "FAQ-008",
+        "en": "Can I take a photo of my ballot?",
+        "ref": "Zan iya ɗaukar hoto katin zaɓena?",
+        "hyp": "Zan iya ɗaukar hoto na ƙuri'a?",
+        "chrf": 58.304424369995935,
+        "copyChrf": 14.93225545139726
+      },
+      {
+        "id": "FAQ-009",
+        "en": "What support exists for voters with disabilities?",
+        "ref": "Wanne tallafi ne akwai ga masu buƙata ta musamman (nakasassu)?",
+        "hyp": "Wane tallafi ake da shi ga masu nakasa?",
+        "chrf": 35.43610423378185,
+        "copyChrf": 7.862747555497864
+      },
+      {
+        "id": "FAQ-010",
+        "en": "Can someone assist me to vote if I cannot see or read?",
+        "ref": "Wani zai iya taimaka mini nayi zaɓe idan ban gani ko ban iya karatu ba?",
+        "hyp": "Wani zai iya taimaka mini kada kuri'a idan ba zan iya gani ko karatu ba?",
+        "chrf": 64.40328707125934,
+        "copyChrf": 7.089914823019832
+      },
+      {
+        "id": "FAQ-011",
+        "en": "How are results announced?",
+        "ref": "Ta ya ake sanar da sakamakon zaɓe?",
+        "hyp": "Ta yaya ake sanar da sakamakon zaɓe?",
+        "chrf": 97.05391022838066,
+        "copyChrf": 11.255498165635451
+      },
+      {
+        "id": "FAQ-012",
+        "en": "Who can declare the official election result?",
+        "ref": "Waye yake da ikon sanar da sakamakon zaɓe na hukuma?",
+        "hyp": "Wane ne zai iya bayyana sakamakon zaɓe na hukuma?",
+        "chrf": 58.933731465719724,
+        "copyChrf": 8.32259790583086
+      },
+      {
+        "id": "FAQ-013",
+        "en": "How do I report vote buying or intimidation?",
+        "ref": "Ta ya zan kai rahoton siyan ƙuri'a ko firgitarwa?",
+        "hyp": "Ta yaya zan ba da rahoton sayen kuri'a ko tsoratarwa?",
+        "chrf": 47.684568801671745,
+        "copyChrf": 12.07610102270149
+      },
+      {
+        "id": "FAQ-014",
+        "en": "Is my vote secret?",
+        "ref": "Shin zaɓina a asirce yake?",
+        "hyp": "Shin kuri'ata sirri ne?",
+        "chrf": 22.46851981697808,
+        "copyChrf": 7.281553398058254
+      },
+      {
+        "id": "FAQ-015",
+        "en": "How can I tell if a viral election message is fake?",
+        "ref": "Ta ya zan gane ko saƙon zaɓe da ke yawo na ƙarya ne?",
+        "hyp": "Ta yaya zan gane idan saƙon zaɓe na intanet ƙarya ne?",
+        "chrf": 56.522128990599306,
+        "copyChrf": 11.279194757888314
+      },
+      {
+        "id": "FAQ-016",
+        "en": "Where can I find official election information?",
+        "ref": "Ina zan iya samun ingantattun bayanai game da zaɓe?",
+        "hyp": "Ina zan sami bayanan zaɓe na hukuma?",
+        "chrf": 28.9871321279361,
+        "copyChrf": 10.658354943802111
+      },
+      {
+        "id": "FAQ-017",
+        "en": "Who is allowed to observe an election?",
+        "ref": "Su wane ne aka yarje wa su sa ido a zaɓe?",
+        "hyp": "Wanda aka ba da izini don sa ido kan zaɓe?",
+        "chrf": 25.293796633130135,
+        "copyChrf": 11.859479006231513
+      },
+      {
+        "id": "FAQ-018",
+        "en": "What happens if I am in the queue when polls close?",
+        "ref": "Menene zai faru idan ina kan layi lokacin da aka rufe zaɓe?",
+        "hyp": "Me zai faru idan ina cikin layi lokacin da aka rufe zaɓe?",
+        "chrf": 80.70783056895998,
+        "copyChrf": 10.4190229754334
+      },
+      {
+        "id": "FAQ-019",
+        "en": "Can I transfer my registration to a new location?",
+        "ref": "Zan iya mayar da rajistata zuwa sabon wuri?",
+        "hyp": "Zan iya canja rijistata zuwa wani wuri?",
+        "chrf": 46.21879243552955,
+        "copyChrf": 14.103042770467
+      },
+      {
+        "id": "FAQ-020",
+        "en": "Can I vote if I am outside my state?",
+        "ref": "Zan iya yin zaɓe idan ina waje da jahata?",
+        "hyp": "Zan iya kada kuri'a idan ina wajen jihar ta?",
+        "chrf": 46.62087782068042,
+        "copyChrf": 11.073046183321164
+      }
+    ],
+    "yo": [
+      {
+        "id": "FAQ-001",
+        "en": "How do I check if I am registered to vote?",
+        "ref": "Bawo ni ṣe le mọ bóyá mo ti fukọsilẹ lati dibò?",
+        "hyp": "Báwo ni mo ṣe lè ṣàyẹ̀wò bí mo ṣe forúkọ sílẹ̀ fún ìdìbò?",
+        "chrf": 18.415446040850245,
+        "copyChrf": 9.234263955507616
+      },
+      {
+        "id": "FAQ-002",
+        "en": "What documents do I need to register?",
+        "ref": "Àwọn ákọsílẹ̀ wo ni mo nílò láti fukọsilẹ?",
+        "hyp": "Àwọn ìwé wo ni mo nílò láti forúkọ sílẹ̀?",
+        "chrf": 57.98783471058198,
+        "copyChrf": 6.335282651072126
+      },
+      {
+        "id": "FAQ-003",
+        "en": "How do I collect my Permanent Voter Card (PVC)?",
+        "ref": "Bawo ni ṣe le gba Káàdì Ìdibò Varagba (PVC) tèmí?",
+        "hyp": "Báwo ni mo ṣe lè gba Permanent Voter Card (PVC) mi?",
+        "chrf": 21.5692583923333,
+        "copyChrf": 14.065388477929963
+      },
+      {
+        "id": "FAQ-004",
+        "en": "What if my PVC is lost or damaged?",
+        "ref": "Ki ni mo gbodọ̀ ṣe ti PVC mi ba sọnu tabi baje?",
+        "hyp": "Kí ni yóò ṣẹlẹ̀ bí PVC mi bá sọnù tàbí bá bàjẹ́?",
+        "chrf": 18.50804197680535,
+        "copyChrf": 11.282919801046736
+      },
+      {
+        "id": "FAQ-005",
+        "en": "Can I vote without a PVC?",
+        "ref": "Ṣé mo le dibò ní aisi PVC?",
+        "hyp": "Ṣé mo lè dibò láì ní PVC?",
+        "chrf": 33.95551584852573,
+        "copyChrf": 13.797156289416355
+      },
+      {
+        "id": "FAQ-006",
+        "en": "What time do polling units open and close?",
+        "ref": "Akoko wo ni àwọn ibùdó ìdibò ń si ti wọn si ń tì?",
+        "hyp": "Àkókò wo ni àwọn ibùdó ìdìbò máa ṣí àti pa?",
+        "chrf": 41.774879121478186,
+        "copyChrf": 9.601216161457057
+      },
+      {
+        "id": "FAQ-007",
+        "en": "How do I find my polling unit?",
+        "ref": "Bawo ni ṣe le mọ ibùdó ìdibò tèmí?",
+        "hyp": "Báwo ni mo ṣe lè rí ibùdó ìdìbò mi?",
+        "chrf": 34.384458670690556,
+        "copyChrf": 8.231927640627548
+      },
+      {
+        "id": "FAQ-008",
+        "en": "Can I take a photo of my ballot?",
+        "ref": "Ṣé mo le ya àworan pálí ìdibò mi?",
+        "hyp": "Ṣé mo lè ya fọ́tò ti ballot mi?",
+        "chrf": 20.90816362077537,
+        "copyChrf": 9.71597090992384
+      },
+      {
+        "id": "FAQ-009",
+        "en": "What support exists for voters with disabilities?",
+        "ref": "Àwọn ìranlọ́wọ́ wo ni ó wà fún àwọn tó ní àbùkù ara láti dibò?",
+        "hyp": "Àwọn ìrànlọ́wọ́ wo wà fún àwọn olùdìbò tí ó ní àìlera?",
+        "chrf": 43.27332188142458,
+        "copyChrf": 6.639727099951721
+      },
+      {
+        "id": "FAQ-010",
+        "en": "Can someone assist me to vote if I cannot see or read?",
+        "ref": "Ṣé ẹnìkan le ràn mí lẹ́ọ́ láti dibò tí mi kò bá ríran tàbí kàwé?",
+        "hyp": "Ṣé ẹnikan lè ràn mí lọ́wọ́ láti dibò bí n kò bá lè rí tàbí kà?",
+        "chrf": 44.282060094184075,
+        "copyChrf": 7.216056165974961
+      },
+      {
+        "id": "FAQ-011",
+        "en": "How are results announced?",
+        "ref": "Bawo ni ṣe ń gre àwọn abájáde ìdibò síta?",
+        "hyp": "Báwo ni a ṣe máa kede abajade?",
+        "chrf": 16.297349215011387,
+        "copyChrf": 8.082449503410436
+      },
+      {
+        "id": "FAQ-012",
+        "en": "Who can declare the official election result?",
+        "ref": "Tani ó ní ẹ̀tọ́ láti gre abájáde ìdibò gidi síta?",
+        "hyp": "Ta ni ó lè sọ̀rọ̀ nípa abajade ìdìbò tó jẹ́ òtítọ́?",
+        "chrf": 21.972721958316537,
+        "copyChrf": 9.255901595991093
+      },
+      {
+        "id": "FAQ-013",
+        "en": "How do I report vote buying or intimidation?",
+        "ref": "Bawo ni ṣe le ròyìn ríra ìdibò tàbí ìdẹ́rùba?",
+        "hyp": "Báwo ni mo ṣe lè jìbọ̀nà rira ìdìbò tàbí ìfọ̀rọ̀wérọ̀?",
+        "chrf": 27.66385570869687,
+        "copyChrf": 8.571071071071072
+      },
+      {
+        "id": "FAQ-014",
+        "en": "Is my vote secret?",
+        "ref": "Ṣé àṣírí ni ìdibò mi?",
+        "hyp": "Ṣé ìdìbò mi jẹ́ aṣiri?",
+        "chrf": 22.136469600042048,
+        "copyChrf": 4.016064257028112
+      },
+      {
+        "id": "FAQ-015",
+        "en": "How can I tell if a viral election message is fake?",
+        "ref": "Bawo ni ṣe le mọ bóyá ákọsílẹ̀ ìdibò kan tí ó gbòde jẹ́ èké?",
+        "hyp": "Báwo ni mo ṣe lè mọ̀ pé ìfiranṣẹ́ ìdìbò tó ń yọ̀ lórí ayélujára jẹ́ àtẹ̀gùn?",
+        "chrf": 17.89742359824198,
+        "copyChrf": 9.154759930439583
+      },
+      {
+        "id": "FAQ-016",
+        "en": "Where can I find official election information?",
+        "ref": "Níbo ni mo ti le rí àwọn ìpinnu àti ìroyn ìdibò gidi?",
+        "hyp": "Níbo ni mo ti lè rí ìmọ̀lára ìdìbò tó jẹ́ òtítọ́?",
+        "chrf": 27.768359810217653,
+        "copyChrf": 13.246339866254283
+      },
+      {
+        "id": "FAQ-017",
+        "en": "Who is allowed to observe an election?",
+        "ref": "Àwọn wo ni wọ́n gba láyè láti ṣọ́ ìdibò?",
+        "hyp": "Ta ni a gba láàyè láti wò ìdìbò?",
+        "chrf": 28.988934728804278,
+        "copyChrf": 8.904569892473118
+      },
+      {
+        "id": "FAQ-018",
+        "en": "What happens if I am in the queue when polls close?",
+        "ref": "Kí ni yóò ṣẹ́lẹ̀ tí mo bá wà lórí ìlà nígbà tí àkókò ìdibò bá tán?",
+        "hyp": "Kí ni yóò ṣẹlẹ̀ bí mo bá wà ní ìtẹ̀sí nígbà tí àkókò ìdìbò bá parí?",
+        "chrf": 54.47706062068388,
+        "copyChrf": 4.761904761904762
+      },
+      {
+        "id": "FAQ-019",
+        "en": "Can I transfer my registration to a new location?",
+        "ref": "Ṣé mo le yi fukọsilẹ mi pọ̀ sí ibi tuntun?",
+        "hyp": "Ṣé mo lè rọ́pò ìforúkọsílẹ̀ mi sí ibùdó míì?",
+        "chrf": 21.40202766040284,
+        "copyChrf": 9.676928320010173
+      },
+      {
+        "id": "FAQ-020",
+        "en": "Can I vote if I am outside my state?",
+        "ref": "Ṣé mo le dibò tí mo bá wà ní ẹ̀yìn ìpínlẹ̀ mi?",
+        "hyp": "Ṣé mo lè dibò bí mo bá wà níta ìpínlẹ̀ mi?",
+        "chrf": 56.48827477105451,
+        "copyChrf": 6.463631956313118
+      }
+    ],
+    "ig": [
+      {
+        "id": "FAQ-001",
+        "en": "How do I check if I am registered to vote?",
+        "ref": "Kedu ka m ga-esi mara ma m edebanyela aha maka ịtụ vootu?",
+        "hyp": "Kedu ka m ga-esi lelee ma e debanyere m aha maka ịtụ votu?",
+        "chrf": 64.51358326663514,
+        "copyChrf": 9.636856277416301
+      },
+      {
+        "id": "FAQ-002",
+        "en": "What documents do I need to register?",
+        "ref": "Kedu akwụkwọ ndị m chọrọ iji debanye aha?",
+        "hyp": "Kedu akwụkwọ m chọrọ iji debanye aha?",
+        "chrf": 83.78701010587658,
+        "copyChrf": 10.010843715849632
+      },
+      {
+        "id": "FAQ-003",
+        "en": "How do I collect my Permanent Voter Card (PVC)?",
+        "ref": "Kedu ka m ga-esi nweta Kaadị Ndembanye Aha Ndị na-atụ Vootu (PVC) m?",
+        "hyp": "Kedu ka m ga-esi nweta Permanent Voter Card (PVC) m?",
+        "chrf": 43.81159612092695,
+        "copyChrf": 13.1362090860256
+      },
+      {
+        "id": "FAQ-004",
+        "en": "What if my PVC is lost or damaged?",
+        "ref": "Gịnị ka m ga-eme ma ọ bụrụ na PVC m efuo ma ọ bụ mebie?",
+        "hyp": "Gịnị ga-eme ma PVC m furu efu ma ọ bụ mebiri?",
+        "chrf": 45.598449186527226,
+        "copyChrf": 8.797082242732117
+      },
+      {
+        "id": "FAQ-005",
+        "en": "Can I vote without a PVC?",
+        "ref": "M nwere ike ịtụ vootu na-enweghị PVC?",
+        "hyp": "Enwere m ike ịtụ votu na-enweghị PVC?",
+        "chrf": 78.1486314328361,
+        "copyChrf": 14.147091601307425
+      },
+      {
+        "id": "FAQ-006",
+        "en": "What time do polling units open and close?",
+        "ref": "Kedu oge ndị ebe a na-atụ vootu na-emeghe ma na-emechi?",
+        "hyp": "Kedu oge ebe ntuli aka (polling units) na-emeghe ma na-emechi?",
+        "chrf": 57.040334337433706,
+        "copyChrf": 11.867182519619266
+      },
+      {
+        "id": "FAQ-007",
+        "en": "How do I find my polling unit?",
+        "ref": "Kedu ka m ga-esi chọta ebe m ga-atụ vootu?",
+        "hyp": "Kedu ka m ga-esi chọta ebe ntuli aka m?",
+        "chrf": 63.25605221687553,
+        "copyChrf": 5.208333333333333
+      },
+      {
+        "id": "FAQ-008",
+        "en": "Can I take a photo of my ballot?",
+        "ref": "M nwere ike ịse foto pepa vootu m?",
+        "hyp": "Enwere m ike iwere foto ballot m?",
+        "chrf": 29.572732152442303,
+        "copyChrf": 13.331217958106071
+      },
+      {
+        "id": "FAQ-009",
+        "en": "What support exists for voters with disabilities?",
+        "ref": "Kedu enyemaka dị ma maka ndị nwere nkwarụ iji tụọ vootu?",
+        "hyp": "Kedu nkwado dị maka ndị votu nwere nkwarụ?",
+        "chrf": 43.211897202844604,
+        "copyChrf": 8.476538668855328
+      },
+      {
+        "id": "FAQ-010",
+        "en": "Can someone assist me to vote if I cannot see or read?",
+        "ref": "Mmadụ nwere ike inyere m aka ịtụ vootu ma ọ bụrụ na m anaghị ahụ ụzọ ma ọ bụ gụọ akwụkwọ?",
+        "hyp": "Enwere onye nwere ike inyere m aka ịtụ votu ma ọ bụrụ na enweghị m ike ịhụ ma ọ bụ gụọ?",
+        "chrf": 57.45084859850757,
+        "copyChrf": 8.384427190689694
+      },
+      {
+        "id": "FAQ-011",
+        "en": "How are results announced?",
+        "ref": "Kedu ka gọọmentị si kwupụta natijara vootu?",
+        "hyp": "Kedu ka a na-akọwa nsonaazụ?",
+        "chrf": 18.527447993402664,
+        "copyChrf": 9.303337695072008
+      },
+      {
+        "id": "FAQ-012",
+        "en": "Who can declare the official election result?",
+        "ref": "Onye nwere ike ikwu pụta natijara vootu gọọmentị?",
+        "hyp": "Ònye nwere ike ikwupụta nsonaazụ ntuli aka gọọmentị?",
+        "chrf": 63.53604125224853,
+        "copyChrf": 11.724542935863488
+      },
+      {
+        "id": "FAQ-013",
+        "en": "How do I report vote buying or intimidation?",
+        "ref": "Kedu ka m ga-esi kọọ gbasara ịzụta vootu ma ọ bụ iyi egwu?",
+        "hyp": "Kedu ka m ga-esi kọọrọ IReV banyere ịzụrụ votu ma ọ bụ ime ihe ijuanya?",
+        "chrf": 50.159649958999914,
+        "copyChrf": 8.698889644035505
+      },
+      {
+        "id": "FAQ-014",
+        "en": "Is my vote secret?",
+        "ref": "Vootu m ọ bụ ihe nzuzo?",
+        "hyp": "Votu m bụ nzuzo?",
+        "chrf": 38.55172069501859,
+        "copyChrf": 8.737532281306262
+      },
+      {
+        "id": "FAQ-015",
+        "en": "How can I tell if a viral election message is fake?",
+        "ref": "Kedu ka m ga-esi mara ma ozi vootu na-agagharị na ịntanetị ọ bụ nke ụgha?",
+        "hyp": "Kedu ka m ga-esi mara ma ozi ntuli aka na-efe efe bụ ụgha?",
+        "chrf": 46.609785927544195,
+        "copyChrf": 9.052930967260183
+      },
+      {
+        "id": "FAQ-016",
+        "en": "Where can I find official election information?",
+        "ref": "Olee ebe m ga-achọta ezi ozi gbasara vootu?",
+        "hyp": "Ebee ka m ga-esi chọta ozi ntuli aka gọọmentị?",
+        "chrf": 24.343933019947112,
+        "copyChrf": 10.385387145833752
+      },
+      {
+        "id": "FAQ-017",
+        "en": "Who is allowed to observe an election?",
+        "ref": "Ndị wo ka a kweere ka ha lebara vootu anya?",
+        "hyp": "Ònye nwere ikike ilele ntuli aka?",
+        "chrf": 14.404476147801084,
+        "copyChrf": 13.484152642039474
+      },
+      {
+        "id": "FAQ-018",
+        "en": "What happens if I am in the queue when polls close?",
+        "ref": "Gịnị ka ọ ga-eme ma ọ bụrụ na m nọ n'ahịrị mgbe ebe a na-atụ vootu mechiri?",
+        "hyp": "Kedu ihe ga-eme ma m nọ n'ahịrị mgbe a mechara ntuli aka?",
+        "chrf": 41.88434165488599,
+        "copyChrf": 7.832965814890503
+      },
+      {
+        "id": "FAQ-019",
+        "en": "Can I transfer my registration to a new location?",
+        "ref": "M nwere ike ịgarfere ndebanye aha m gaa na ebe ọhụrụ?",
+        "hyp": "Enwere m ike ịkwaga ndebanye aha m gaa ebe ọzọ?",
+        "chrf": 51.0956309490467,
+        "copyChrf": 11.41214984787069
+      },
+      {
+        "id": "FAQ-020",
+        "en": "Can I vote if I am outside my state?",
+        "ref": "M nwere ike ịtụ vootu ma ọ bụrụ na m nọ n'abụghị steeti m?",
+        "hyp": "Enwere m ike ịtụ votu ma ọ bụrụ na m nọ n'èzí steeti m?",
+        "chrf": 66.27075160791144,
+        "copyChrf": 10.876558478874648
+      }
+    ]
+  }
+}

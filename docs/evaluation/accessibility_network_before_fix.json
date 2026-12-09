@@ -1,0 +1,84 @@
+{
+  "base": "https://wakago.netlify.app",
+  "date": "2026-12-09T01:31:28.234Z",
+  "axe": [
+    {
+      "page": "/",
+      "violations": [],
+      "passes": 25
+    },
+    {
+      "page": "/map",
+      "violations": [],
+      "passes": 25
+    },
+    {
+      "page": "/ward/04-15-13",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 10,
+          "sample": "li:nth-child(2) > .row-gap > .band-green.chip-risk.chip"
+        }
+      ],
+      "passes": 24
+    },
+    {
+      "page": "/unit/04-15-13-001",
+      "violations": [],
+      "passes": 20
+    },
+    {
+      "page": "/buddy",
+      "violations": [],
+      "passes": 22
+    },
+    {
+      "page": "/reporter",
+      "violations": [],
+      "passes": 22
+    },
+    {
+      "page": "/staff",
+      "violations": [],
+      "passes": 22
+    }
+  ],
+  "network": [
+    {
+      "profile": "2G (250 kbps, 300 ms RTT)",
+      "page": "/",
+      "headingVisibleMs": 4717,
+      "loadMs": 4718,
+      "transferredKB": 217
+    },
+    {
+      "profile": "2G (250 kbps, 300 ms RTT)",
+      "page": "/buddy",
+      "headingVisibleMs": 4709,
+      "loadMs": 4709,
+      "transferredKB": 217
+    },
+    {
+      "profile": "3G (750 kbps, 100 ms RTT)",
+      "page": "/",
+      "headingVisibleMs": 1974,
+      "loadMs": 1974,
+      "transferredKB": 216
+    },
+    {
+      "profile": "3G (750 kbps, 100 ms RTT)",
+      "page": "/buddy",
+      "headingVisibleMs": 1994,
+      "loadMs": 1994,
+      "transferredKB": 216
+    }
+  ],
+  "offline": {
+    "page": "/buddy",
+    "rendersOffline": true,
+    "sample": "WakaGo Buddy Carry one person go vote. You help one neighbour, auntie or grandpa get their PVC, find their polling unit"
+  }
+}

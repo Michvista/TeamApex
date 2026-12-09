@@ -1,0 +1,76 @@
+{
+  "base": "https://wakago-web.onrender.com",
+  "date": "2026-12-09T01:39:43.887Z",
+  "axe": [
+    {
+      "page": "/",
+      "violations": [],
+      "passes": 23
+    },
+    {
+      "page": "/map",
+      "violations": [],
+      "passes": 24
+    },
+    {
+      "page": "/ward/04-15-13",
+      "violations": [],
+      "passes": 22
+    },
+    {
+      "page": "/unit/04-15-13-001",
+      "violations": [],
+      "passes": 16
+    },
+    {
+      "page": "/buddy",
+      "violations": [],
+      "passes": 20
+    },
+    {
+      "page": "/reporter",
+      "violations": [],
+      "passes": 20
+    },
+    {
+      "page": "/staff",
+      "violations": [],
+      "passes": 20
+    }
+  ],
+  "network": [
+    {
+      "profile": "2G (250 kbps, 300 ms RTT)",
+      "page": "/",
+      "headingVisibleMs": 4758,
+      "loadMs": 4759,
+      "transferredKB": 201
+    },
+    {
+      "profile": "2G (250 kbps, 300 ms RTT)",
+      "page": "/buddy",
+      "headingVisibleMs": 4712,
+      "loadMs": 4712,
+      "transferredKB": 201
+    },
+    {
+      "profile": "3G (750 kbps, 100 ms RTT)",
+      "page": "/",
+      "headingVisibleMs": 2059,
+      "loadMs": 2059,
+      "transferredKB": 201
+    },
+    {
+      "profile": "3G (750 kbps, 100 ms RTT)",
+      "page": "/buddy",
+      "headingVisibleMs": 1976,
+      "loadMs": 1976,
+      "transferredKB": 201
+    }
+  ],
+  "offline": {
+    "page": "/buddy",
+    "rendersOffline": true,
+    "sample": "WakaGo Buddy Carry one person go vote. You help one neighbour, auntie or grandpa get their PVC, find their polling unit"
+  }
+}
