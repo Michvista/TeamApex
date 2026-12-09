@@ -1,31 +1,35 @@
 {
-  "date": "2026-12-09T01:28:28.199Z",
+  "date": "2026-12-09T01:47:05.765Z",
   "model": "openai/gpt-oss-120b",
   "summary": {
     "pcm": {
       "n": 20,
-      "chrF": 67.7,
+      "chrF": 66.7,
+      "chrFNoToneMarks": 66.7,
       "copyEnglishBaseline": 46.8,
       "missing": 0,
       "blocklistHits": 0
     },
     "ha": {
       "n": 20,
-      "chrF": 49.5,
+      "chrF": 50.6,
+      "chrFNoToneMarks": 50.6,
       "copyEnglishBaseline": 11.6,
       "missing": 0,
       "blocklistHits": 0
     },
     "yo": {
       "n": 20,
-      "chrF": 31.5,
+      "chrF": 30.9,
+      "chrFNoToneMarks": 49.3,
       "copyEnglishBaseline": 8.9,
       "missing": 0,
       "blocklistHits": 0
     },
     "ig": {
       "n": 20,
-      "chrF": 49.1,
+      "chrF": 48.4,
+      "chrFNoToneMarks": 49.2,
       "copyEnglishBaseline": 10.2,
       "missing": 0,
       "blocklistHits": 0
@@ -85,8 +89,8 @@
         "id": "FAQ-007",
         "en": "How do I find my polling unit?",
         "ref": "How I go find my polling unit?",
-        "hyp": "How I go find my polling unit?",
-        "chrf": 100,
+        "hyp": "How I fit find my polling unit?",
+        "chrf": 78.44750049727867,
         "copyChrf": 77.59406338639748
       },
       {
@@ -149,8 +153,8 @@
         "id": "FAQ-015",
         "en": "How can I tell if a viral election message is fake?",
         "ref": "How I fit know say viral election message na fake?",
-        "hyp": "How I fit know if viral election message na fake?",
-        "chrf": 85.93476833171003,
+        "hyp": "How I fit sabi if viral election message na fake?",
+        "chrf": 76.70581839752809,
         "copyChrf": 58.22129117860826
       },
       {
@@ -181,8 +185,8 @@
         "id": "FAQ-019",
         "en": "Can I transfer my registration to a new location?",
         "ref": "I fit move my registration go new place?",
-        "hyp": "I fit transfer my registration to new location?",
-        "chrf": 48.76300830533034,
+        "hyp": "I fit transfer my registration go new location?",
+        "chrf": 59.487833069965546,
         "copyChrf": 44.883239090530424
       },
       {
@@ -239,8 +243,8 @@
         "id": "FAQ-006",
         "en": "What time do polling units open and close?",
         "ref": "Karfe nawa ake bude wuraren zaɓe da kulfe su?",
-        "hyp": "Wane lokaci ne za a buɗe kuma a rufe ƙungiyoyin zaɓe?",
-        "chrf": 19.960290017822608,
+        "hyp": "Wane lokaci ne za a buɗe da rufe ƙungiyoyin zaɓe?",
+        "chrf": 20.321401637985627,
         "copyChrf": 8.261418710764481
       },
       {
@@ -311,8 +315,8 @@
         "id": "FAQ-015",
         "en": "How can I tell if a viral election message is fake?",
         "ref": "Ta ya zan gane ko saƙon zaɓe da ke yawo na ƙarya ne?",
-        "hyp": "Ta yaya zan gane idan saƙon zaɓe na intanet ƙarya ne?",
-        "chrf": 56.522128990599306,
+        "hyp": "Ta yaya zan gane idan saƙon zaɓe na yanar gizo ƙarya ne?",
+        "chrf": 55.941921067549934,
         "copyChrf": 11.279194757888314
       },
       {
@@ -327,8 +331,8 @@
         "id": "FAQ-017",
         "en": "Who is allowed to observe an election?",
         "ref": "Su wane ne aka yarje wa su sa ido a zaɓe?",
-        "hyp": "Wanda aka ba da izini don sa ido kan zaɓe?",
-        "chrf": 25.293796633130135,
+        "hyp": "Wane ne aka ba da izinin sa ido kan zaɓe?",
+        "chrf": 40.746182762070376,
         "copyChrf": 11.859479006231513
       },
       {
@@ -351,8 +355,8 @@
         "id": "FAQ-020",
         "en": "Can I vote if I am outside my state?",
         "ref": "Zan iya yin zaɓe idan ina waje da jahata?",
-        "hyp": "Zan iya kada kuri'a idan ina wajen jihar ta?",
-        "chrf": 46.62087782068042,
+        "hyp": "Zan iya kada kuri'a idan ina waje da jihar ta?",
+        "chrf": 53.46186905794101,
         "copyChrf": 11.073046183321164
       }
     ],
@@ -385,16 +389,16 @@
         "id": "FAQ-004",
         "en": "What if my PVC is lost or damaged?",
         "ref": "Ki ni mo gbodọ̀ ṣe ti PVC mi ba sọnu tabi baje?",
-        "hyp": "Kí ni yóò ṣẹlẹ̀ bí PVC mi bá sọnù tàbí bá bàjẹ́?",
-        "chrf": 18.50804197680535,
+        "hyp": "Kí ni yóò ṣẹlẹ̀ bí PVC mi bá sọnù tàbí bàjẹ́?",
+        "chrf": 18.721626113137898,
         "copyChrf": 11.282919801046736
       },
       {
         "id": "FAQ-005",
         "en": "Can I vote without a PVC?",
         "ref": "Ṣé mo le dibò ní aisi PVC?",
-        "hyp": "Ṣé mo lè dibò láì ní PVC?",
-        "chrf": 33.95551584852573,
+        "hyp": "Ṣé mo lè dìbò láì ní PVC?",
+        "chrf": 28.475983766950318,
         "copyChrf": 13.797156289416355
       },
       {
@@ -433,16 +437,16 @@
         "id": "FAQ-010",
         "en": "Can someone assist me to vote if I cannot see or read?",
         "ref": "Ṣé ẹnìkan le ràn mí lẹ́ọ́ láti dibò tí mi kò bá ríran tàbí kàwé?",
-        "hyp": "Ṣé ẹnikan lè ràn mí lọ́wọ́ láti dibò bí n kò bá lè rí tàbí kà?",
-        "chrf": 44.282060094184075,
+        "hyp": "Ṣé ẹnikan lè ràn mí lọ́wọ́ láti dìbò bí mo kò lè rí tàbí kà?",
+        "chrf": 37.99205900805467,
         "copyChrf": 7.216056165974961
       },
       {
         "id": "FAQ-011",
         "en": "How are results announced?",
         "ref": "Bawo ni ṣe ń gre àwọn abájáde ìdibò síta?",
-        "hyp": "Báwo ni a ṣe máa kede abajade?",
-        "chrf": 16.297349215011387,
+        "hyp": "Báwo ni a ṣe máa kede àwọn abajade?",
+        "chrf": 28.751491645106558,
         "copyChrf": 8.082449503410436
       },
       {
@@ -457,32 +461,32 @@
         "id": "FAQ-013",
         "en": "How do I report vote buying or intimidation?",
         "ref": "Bawo ni ṣe le ròyìn ríra ìdibò tàbí ìdẹ́rùba?",
-        "hyp": "Báwo ni mo ṣe lè jìbọ̀nà rira ìdìbò tàbí ìfọ̀rọ̀wérọ̀?",
-        "chrf": 27.66385570869687,
+        "hyp": "Báwo ni mo ṣe lè jìbọ̀nà rira ìbò tàbí ìbànújẹ?",
+        "chrf": 26.42522101715883,
         "copyChrf": 8.571071071071072
       },
       {
         "id": "FAQ-014",
         "en": "Is my vote secret?",
         "ref": "Ṣé àṣírí ni ìdibò mi?",
-        "hyp": "Ṣé ìdìbò mi jẹ́ aṣiri?",
-        "chrf": 22.136469600042048,
+        "hyp": "Ṣé ìbò mi jẹ́ aṣínà?",
+        "chrf": 21.693905088311176,
         "copyChrf": 4.016064257028112
       },
       {
         "id": "FAQ-015",
         "en": "How can I tell if a viral election message is fake?",
         "ref": "Bawo ni ṣe le mọ bóyá ákọsílẹ̀ ìdibò kan tí ó gbòde jẹ́ èké?",
-        "hyp": "Báwo ni mo ṣe lè mọ̀ pé ìfiranṣẹ́ ìdìbò tó ń yọ̀ lórí ayélujára jẹ́ àtẹ̀gùn?",
-        "chrf": 17.89742359824198,
+        "hyp": "Báwo ni mo ṣe lè mọ̀ pé ìfọ̀rọ̀wérọ̀ àròyé nípa ìdìbò jẹ́ àtẹ̀gùn?",
+        "chrf": 16.3466249372419,
         "copyChrf": 9.154759930439583
       },
       {
         "id": "FAQ-016",
         "en": "Where can I find official election information?",
         "ref": "Níbo ni mo ti le rí àwọn ìpinnu àti ìroyn ìdibò gidi?",
-        "hyp": "Níbo ni mo ti lè rí ìmọ̀lára ìdìbò tó jẹ́ òtítọ́?",
-        "chrf": 27.768359810217653,
+        "hyp": "Níbo ni mo ti lè rí ìtàn àkọ́kọ́ nípa ìdìbò?",
+        "chrf": 29.984201907496846,
         "copyChrf": 13.246339866254283
       },
       {
@@ -497,24 +501,24 @@
         "id": "FAQ-018",
         "en": "What happens if I am in the queue when polls close?",
         "ref": "Kí ni yóò ṣẹ́lẹ̀ tí mo bá wà lórí ìlà nígbà tí àkókò ìdibò bá tán?",
-        "hyp": "Kí ni yóò ṣẹlẹ̀ bí mo bá wà ní ìtẹ̀sí nígbà tí àkókò ìdìbò bá parí?",
-        "chrf": 54.47706062068388,
+        "hyp": "Kí ni yóò ṣẹlẹ̀ bí mo bá wà ní ìtò lẹ́yìn tí àkókò ìdìbò bá parí?",
+        "chrf": 46.868426434144226,
         "copyChrf": 4.761904761904762
       },
       {
         "id": "FAQ-019",
         "en": "Can I transfer my registration to a new location?",
         "ref": "Ṣé mo le yi fukọsilẹ mi pọ̀ sí ibi tuntun?",
-        "hyp": "Ṣé mo lè rọ́pò ìforúkọsílẹ̀ mi sí ibùdó míì?",
-        "chrf": 21.40202766040284,
+        "hyp": "Ṣé mo lè gbe ìforúkọsílẹ̀ mi lọ sí àgbègbè míì?",
+        "chrf": 18.568651756282115,
         "copyChrf": 9.676928320010173
       },
       {
         "id": "FAQ-020",
         "en": "Can I vote if I am outside my state?",
         "ref": "Ṣé mo le dibò tí mo bá wà ní ẹ̀yìn ìpínlẹ̀ mi?",
-        "hyp": "Ṣé mo lè dibò bí mo bá wà níta ìpínlẹ̀ mi?",
-        "chrf": 56.48827477105451,
+        "hyp": "Ṣé mo lè dìbò bí mo bá wà níta ìpínlẹ̀ mi?",
+        "chrf": 53.9306764999691,
         "copyChrf": 6.463631956313118
       }
     ],
@@ -563,16 +567,16 @@
         "id": "FAQ-006",
         "en": "What time do polling units open and close?",
         "ref": "Kedu oge ndị ebe a na-atụ vootu na-emeghe ma na-emechi?",
-        "hyp": "Kedu oge ebe ntuli aka (polling units) na-emeghe ma na-emechi?",
-        "chrf": 57.040334337433706,
+        "hyp": "Kedu oge ụlọ ntuli aka na-emeghe ma na-emechi?",
+        "chrf": 58.190953964376945,
         "copyChrf": 11.867182519619266
       },
       {
         "id": "FAQ-007",
         "en": "How do I find my polling unit?",
         "ref": "Kedu ka m ga-esi chọta ebe m ga-atụ vootu?",
-        "hyp": "Kedu ka m ga-esi chọta ebe ntuli aka m?",
-        "chrf": 63.25605221687553,
+        "hyp": "Kedu ka m ga-esi chọta ụlọ ntuli aka m?",
+        "chrf": 54.01645499717097,
         "copyChrf": 5.208333333333333
       },
       {
@@ -611,16 +615,16 @@
         "id": "FAQ-012",
         "en": "Who can declare the official election result?",
         "ref": "Onye nwere ike ikwu pụta natijara vootu gọọmentị?",
-        "hyp": "Ònye nwere ike ikwupụta nsonaazụ ntuli aka gọọmentị?",
-        "chrf": 63.53604125224853,
+        "hyp": "Ònye nwere ike ikwu nsonaazụ ntuli aka gọọmentị?",
+        "chrf": 53.271469315301644,
         "copyChrf": 11.724542935863488
       },
       {
         "id": "FAQ-013",
         "en": "How do I report vote buying or intimidation?",
         "ref": "Kedu ka m ga-esi kọọ gbasara ịzụta vootu ma ọ bụ iyi egwu?",
-        "hyp": "Kedu ka m ga-esi kọọrọ IReV banyere ịzụrụ votu ma ọ bụ ime ihe ijuanya?",
-        "chrf": 50.159649958999914,
+        "hyp": "Kedu ka m ga-esi kọọrọ IReV banyere ịzụrụ votu ma ọ bụ ime ihe ike?",
+        "chrf": 49.98989540193687,
         "copyChrf": 8.698889644035505
       },
       {
@@ -659,8 +663,8 @@
         "id": "FAQ-018",
         "en": "What happens if I am in the queue when polls close?",
         "ref": "Gịnị ka ọ ga-eme ma ọ bụrụ na m nọ n'ahịrị mgbe ebe a na-atụ vootu mechiri?",
-        "hyp": "Kedu ihe ga-eme ma m nọ n'ahịrị mgbe a mechara ntuli aka?",
-        "chrf": 41.88434165488599,
+        "hyp": "Kedu ihe ga-eme ma m nọ n'ahịrị mgbe ụlọ ntuli aka mechiri?",
+        "chrf": 46.262251339904154,
         "copyChrf": 7.832965814890503
       },
       {

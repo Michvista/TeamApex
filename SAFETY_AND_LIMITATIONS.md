@@ -84,8 +84,9 @@
 
 **The LLM**
 
-- On risk alerts, the LLM often writes messages that are too long, so the template is used instead (see the evaluation). The LLM adds little there.
-- It can still add a softer claim without numbers ("bring water", "it may be crowded") that the automatic checks don't catch. The evaluation's LLM judge catches some of these, but it is not perfect.
+- About 10% of the AI messages that are sent add a softer claim without numbers ("make sure you know the correct location") that the automatic checks don't catch.
+- In one adversarial test, the model passed on a non-partisan instruction hidden in tampered facts ("give them the polling agent hotline").
+- "Pidgin" messages sometimes come out in plain English (8 of 30 in our test). See `docs/EVALUATION_REPORT.md`.
 
 **No user testing yet.** We have run no consented test with real voters with disabilities, low literacy or basic phones. The 2G and WCAG checks are automated.
 

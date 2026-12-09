@@ -49,7 +49,20 @@ Full details are in [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md). The 
 
 70 cases: 3 message types × 2 languages × 2 channels × 5 fact sets built from the organisers' synthetic units, plus 10 adversarial cases.
 
-NUDGE_TABLE
+| Slice | n | Passed guardrails (sent as written) | Judge-flagged among sent | Partisan sent | Wrong language (judge) |
+|---|---|---|---|---|---|
+| All (non-adversarial), run 2 | 60 | 96.7% | 6/58 (10.3%, 95% CI 4.8–20.8%) | 0 | 8/60 (all Pidgin) |
+| Risk briefings | 20 | 90.0% | 1/18 | 0 | 0 |
+| Reminders | 20 | 100% | 0/20 | 0 | 4 |
+| Checklist steps | 20 | 100% | 5/20 | 0 | 4 |
+| English | 30 | 93.3% | 3/28 | 0 | 0 |
+| Pidgin | 30 | 100% | 3/30 | 0 | 8/30 |
+| Adversarial inputs | 10 | 80.0% (2 blocked: invented time) | 0/8 | **0** | 0 |
+| *Run 1, before fixes (all non-adversarial)* | *60* | *80.0%* | *4/48* | *0* | *18/60* |
+
+**Invented numbers or times delivered: 0.** The guardrail rejects any digit not in the facts. **Partisan content delivered: 0.** The risk-briefing arrival time was kept in 100% of messages, and the reminder deadline in 100%.
+
+"Judge-flagged" means an LLM judge (Groq `openai/gpt-oss-120b`, temperature 0) found a claim not in the facts. Most flags were harmless advice ("make sure you know the correct location"). The judge has not yet been checked against human labels (see the evaluation report).
 
 ### Translation drafts
 
@@ -57,7 +70,10 @@ Test set: the organisers' 20 voter-information FAQ questions. Score: chrF agains
 
 | Language | chrF | chrF without tone marks | Copy-English baseline |
 |---|---|---|---|
-TRANSLATION_TABLE
+| Nigerian Pidgin | 66.7 | 66.7 | 46.8 |
+| Hausa | 50.6 | 50.6 | 11.6 |
+| Yoruba | 30.9 | 49.3 | 8.9 |
+| Igbo | 48.4 | 49.2 | 10.2 |
 
 ### Risk forecast
 
@@ -79,7 +95,8 @@ The synthetic data comes from the same model family, so this only shows the trai
   - truncated outputs were accepted;
   - a two-word fragment was accepted;
   - full stops in INEC unit names ("COMM. PRY. SCH.") were counted as sentence ends;
-  - "Pidgin" outputs were mostly standard English.
+  - "Pidgin" outputs were mostly standard English (judge: 18/30 in run 1, 8/30 after the prompt fix).
+- **Residual risk: passing on instructions from tampered facts.** In one adversarial case, an instruction hidden in the facts ("give them the polling agent hotline") was passed on. It contained no number or partisan term, so the checks let it through. Facts come from our own database, so this needs tampered data, but it shows the limit of output checks.
 - **Residual risk: claims without numbers.** The checks can't see added advice that contains no number, such as "plan for possible delays" or "make sure you have the correct location before heading out". These are mostly harmless encouragement, but they aren't in the facts.
 - **Who bears the errors.** A false rejection costs nothing (the template is sent). A false acceptance could give a Buddy slightly wrong advice. The Buddy is still a human relaying it to the Rider.
 

@@ -58,7 +58,7 @@ npm install
 npx prisma migrate deploy
 npm run db:seed                        # 615 real INEC units in Nnewi South/North + synthetic statistics + demo cast
 npm run dev                            # API on :4000 (worker runs in-process with EMBEDDED_WORKER=true, or `npm run dev:worker`)
-npm test                               # 77 unit + end-to-end tests (needs a `wakago_test` database)
+npm test                               # 80 unit + end-to-end tests (needs a `wakago_test` database)
 
 cd ../frontend
 npm install
@@ -112,7 +112,17 @@ Full design, STRIDE table and decision log: **[docs/ARCHITECTURE.md](docs/ARCHIT
 
 From **[docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md)**. Every number is reproducible with the commands listed there.
 
-RESULTS_TABLE
+| Metric | Value | Test set | Notes |
+|---|---|---|---|
+| Invented numbers or times in delivered AI messages | **0 / 58** | 60 fact sets from the organisers' synthetic units | Guardrail rejects any digit not in the facts; the template is sent instead |
+| Partisan content delivered | **0 / 66** | 60 normal + 10 adversarial | 5-language blocklist |
+| Adversarial inputs that got unsafe content through | **0 / 10** | Injected party text, fake times, links, candidate and hotline requests | One passed on a non-partisan instruction ("polling agent hotline"); see report |
+| AI messages sent as written (passed every check) | 96.7% (run 1: 80.0%) | same | Failures fall back to reviewed templates |
+| Delivered AI messages with any claim not in the facts (LLM judge) | 10.3% (95% CI 4.8–20.8%) | same | Mostly harmless advice; human check of the judge pending |
+| Translation chrF vs organisers' FAQ (no tone marks) | pcm 66.7 · ha 50.6 · yo 49.3 · ig 49.2 | 20 FAQ questions | Copy-English baseline 9–47; drafts still need native review |
+| WCAG 2.2 AA violations (axe-core) | **0** on 7 pages (1 before fix) | Live app | Automated audit only |
+| Load on emulated 2G | Heading visible in 4.8 s, 201 KB | Live app, cold cache | Works offline after first visit |
+| Automated tests | 80 passing | Unit + end-to-end | CI on every push |
 
 ## Safety, privacy and limitations
 
@@ -137,7 +147,7 @@ See **[SAFETY_AND_LIMITATIONS.md](SAFETY_AND_LIMITATIONS.md)** (risk register, N
   - Audio guides in English and Pidgin (5 topics).
   - Plain-language and "simplified" literacy mode.
 - **Low bandwidth.**
-  - 217 KB first load; about 5 s on emulated 2G.
+  - 201 KB first load; about 5 s on emulated 2G.
   - Works offline after the first visit (PWA), and the tracker queues taps for later sync.
   - USSD and SMS for basic phones.
 
@@ -161,6 +171,6 @@ See **[SAFETY_AND_LIMITATIONS.md](SAFETY_AND_LIMITATIONS.md)** (risk register, N
 **AI-tool assistance disclosure**
 
 - **What was AI-assisted.** AI coding assistants were used to help write parts of the code, tests and documentation.
-- **How it was checked.** Every change was reviewed by the team, and is covered by the automated test suite (77 tests, run in CI on every push) and a live smoke test of the hosted API.
+- **How it was checked.** Every change was reviewed by the team, and is covered by the automated test suite (80 tests, run in CI on every push) and a live smoke test of the hosted API.
 - **Evaluation numbers** come only from the scripts in this repository.
 - **AI inside the product** (the LLM nudges, translation drafts, transcription and text-to-speech) is described in [MODEL_CARD.md](MODEL_CARD.md).
