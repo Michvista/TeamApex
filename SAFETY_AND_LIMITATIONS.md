@@ -19,6 +19,15 @@
   - The risk forecast only advises a Buddy when to arrive.
   - Escalations alert humans (an INEC ward desk and a CSO situation room), who decide what to do.
   - Reporters are verified by a coordinator before their taps count.
+- [x] **Track 3 red lines.**
+  - No invented electoral rules or dates: the LLM may only use facts we pass it, and every output is checked for numbers and claims not in its input (`docs/EVALUATION_REPORT.md` 4.1).
+  - No disenfranchising advice: messages cover logistics only (PVC, unit, timing, assistance), and the guardrails block any LLM output that adds claims not in its input.
+  - No disability data without consent and need: an assistance need is refused unless the Rider's consent is confirmed and recorded.
+- [x] **Track 5 red lines.**
+  - No accusations naming individuals: taps record a unit's status only, and public pages show unit status, never who reported it.
+  - Reporter identity is not exposed: the public API never returns reporter IDs, names or phone numbers. Reporters are verified volunteers, so we store their phone number and a PIN hash, and nothing else is needed.
+  - No location tracking: taps carry no GPS. Location is the polling unit already public in INEC's list.
+  - No partisan use: see the nonpartisan checks above.
 
 ## 2. Risk register
 

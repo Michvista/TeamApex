@@ -92,7 +92,7 @@ Waka Go trains no model on personal data. This datasheet covers every dataset th
 
 - **Owner.** Team Apex.
 - **Reporting errors.** Open a GitHub issue on this repository.
-- **Refreshing INEC geography.** Re-run the CVR scrape, then `npm run import:inec`. Names and locations update, and everything else is kept.
+- **Refreshing INEC geography.** Use an updated public release or an export INEC has authorised, rebuild the CSV, then run `npm run import:inec`. Names and locations update, and everything else is kept. Don't scrape INEC systems yourself: the hackathon rules forbid accessing live electoral systems.
 - **Retention.** Event-level data (nudges, tracker taps, escalations) is deleted after 90 days (`DATA_RETENTION_DAYS`). Buddies can delete their account and data at any time from the app.
 
 ## 8. Known limitations and biases

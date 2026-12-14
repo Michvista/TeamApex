@@ -23,4 +23,4 @@ INEC does not publish the following per ward or unit as open data, so the seed f
 - late-opening history, BVAS failures, flooding, insecurity: `POST /v1/admin/import/units`
 - ward boundaries: `npm run import:boundaries` with the GRID3 ward boundary file. The seed draws a small square around each ward's units as a placeholder.
 
-To refresh: re-run the CVR scrape (the script is in the source repo), rebuild the CSV, then re-run `import:inec`. The import updates names and locations and keeps everything else.
+To refresh: take an updated public release or an export INEC has authorised (don't scrape INEC systems yourself, since the hackathon rules forbid accessing live electoral systems), rebuild the CSV, then re-run `import:inec`. The import updates names and locations and keeps everything else.
