@@ -9,6 +9,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { DEMO_ELECTION_DATE, DEMO_ELECTION_NAME, seedDemo } from '../services/demoSeed.js';
 import { syncWardBoundaries } from '../services/wardBoundaries.js';
+import { recomputeWardRisk } from '../services/wards.js';
 
 async function main() {
   const active = await prisma.election.findFirst({ where: { isActive: true }, select: { date: true, name: true } });
@@ -25,6 +26,8 @@ async function main() {
   }
   const updated = await syncWardBoundaries();
   if (updated) console.log(`Updated ${updated} ward boundaries from the GRID3 file.`);
+  // ward risk is derived from unit risk; recompute so a change in how it is derived applies at once
+  for (const w of await prisma.ward.findMany({ select: { id: true } })) await recomputeWardRisk(w.id);
 }
 
 main()

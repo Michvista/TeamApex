@@ -22,9 +22,17 @@ export async function recomputeWardReadiness(wardId: string) {
   });
 }
 
-/** Mean unit risk for the Phase 2 overlay. */
+/**
+ * Ward risk for the Gap Map: the mean of the riskiest quarter of its units. A plain mean hides a
+ * cluster of high-risk units among many quiet ones, and those clusters are where help is needed.
+ */
+export function wardRiskFromUnits(scores: number[]): number | null {
+  if (!scores.length) return null;
+  const top = [...scores].sort((a, b) => b - a).slice(0, Math.ceil(scores.length / 4));
+  return Math.round((top.reduce((a, b) => a + b, 0) / top.length) * 10) / 10;
+}
+
 export async function recomputeWardRisk(wardId: string) {
-  const agg = await prisma.pollingUnit.aggregate({ where: { wardId, riskScore: { not: null } }, _avg: { riskScore: true } });
-  const risk = agg._avg.riskScore == null ? null : Math.round(agg._avg.riskScore * 10) / 10;
-  return prisma.ward.update({ where: { id: wardId }, data: { riskScore: risk } });
+  const units = await prisma.pollingUnit.findMany({ where: { wardId, riskScore: { not: null } }, select: { riskScore: true } });
+  return prisma.ward.update({ where: { id: wardId }, data: { riskScore: wardRiskFromUnits(units.map((u) => u.riskScore!)) } });
 }

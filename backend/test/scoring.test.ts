@@ -87,3 +87,12 @@ describe('report card', () => {
     expect(openingScore(400)).toBe(0);
   });
 });
+
+describe('ward risk', async () => {
+  const { wardRiskFromUnits } = await import('../src/services/wards.js');
+  it('uses the riskiest quarter of units, so a cluster is not averaged away', () => {
+    expect(wardRiskFromUnits([69, 57, 48, 44, 38, 20, 15, 12, 10, 9, 8, 7, 7, 6, 6])).toBe(54.5);
+    expect(wardRiskFromUnits([10])).toBe(10);
+    expect(wardRiskFromUnits([])).toBeNull();
+  });
+});
