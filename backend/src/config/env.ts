@@ -23,6 +23,10 @@ const schema = z.object({
   EMBEDDED_WORKER: bool.default('false'),
   /** Also serve the built web app (public/web) from this server, e.g. a single Azure App Service */
   SERVE_WEB: bool.default('false'),
+  /** Answer public GETs from memory and refresh them in the background (see lib/microCache.ts). */
+  PUBLIC_CACHE: bool.default('false'),
+  /** "memory" keeps rate-limit counters in this process instead of Redis: only for a single-instance deploy. */
+  RATE_LIMIT_STORE: z.enum(['redis', 'memory']).default('redis'),
   /** on start, load the Nnewi demo data if the database has no wards yet (never wipes data) */
   SEED_DEMO: bool.default('false'),
   /**

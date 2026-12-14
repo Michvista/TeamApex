@@ -349,3 +349,9 @@ details:not(.card)[open] > summary::before { transform: rotate(45deg); }
 .seg button { border: 0; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .seg button:focus-visible { outline: 3px solid var(--indigo); outline-offset: -3px; }
+.locator { position: absolute; top: 10px; right: 10px; z-index: 900; margin: 0; padding: 8px 8px 6px; background: rgba(255, 253, 249, 0.94); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); pointer-events: none; text-align: center; }
+.locator svg { display: block; width: 84px; height: auto; }
+.locator figcaption { font-size: 11px; font-weight: 750; color: var(--ink); margin-top: 3px; }
+.locator-country { fill: #e8e3d6; stroke: #8a849e; stroke-width: 1; stroke-linejoin: round; }
+.locator-state { fill: var(--indigo); opacity: 0.85; }
+.locator-dot { fill: #ffc21a; stroke: var(--ink); stroke-width: 1.5; }

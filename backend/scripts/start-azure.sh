@@ -13,6 +13,9 @@ if [ -n "${SETTINGS_B64:-}" ]; then
   set +a
   rm -f /tmp/wakago.env
 fi
+# One instance, far from the shared database: answer public pages from memory and keep rate-limit
+# counters in the process (see src/lib/microCache.ts). Either can be overridden by an app setting.
+export PUBLIC_CACHE="${PUBLIC_CACHE:-true}" RATE_LIMIT_STORE="${RATE_LIMIT_STORE:-memory}"
 if [ "${DB_SETUP:-false}" = "true" ]; then
   export CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1
   echo "Applying database migrations..."

@@ -6,6 +6,7 @@ import { latLngBounds, type LatLngBounds, type LatLngTuple, type Layer, type Pat
 import type { Band, Ward } from '../lib/api'
 import { useApi } from '../lib/hooks'
 import { nf } from '../lib/format'
+import { NigeriaLocator } from '../components/NigeriaLocator'
 import { BandChip, DemoNote, ErrorBox, Loading, Shell, Stat } from '../components/ui'
 
 export const BAND_COLOR: Record<Band, string> = { red: '#D63A2C', amber: '#EC8B0F', green: '#138A56' }
@@ -80,6 +81,7 @@ export default function GapMap() {
 
   return (
     <Shell title="Gap Map">
+      <div className="eyebrow">Pilot area · Nnewi North and Nnewi South, Anambra</div>
       <h1 className="h2">Where voters are not ready yet</h1>
       <p className="muted">Colour each ward by <strong>readiness</strong> (PVC coverage, relocated units, past turnout) or by the <strong>election-day risk</strong> forecast. Tap a ward for details.</p>
       {tot ? (
@@ -91,6 +93,7 @@ export default function GapMap() {
       ) : null}
 
       <div className="map-wrap">
+        <NigeriaLocator />
         {geo.loading && !geo.data ? <Loading what="Loading map" /> : geo.error && !geo.data ? <ErrorBox error={geo.error} retry={() => geo.reload()} /> : (
           <MapContainer bounds={bounds} maxBoundsViscosity={1} scrollWheelZoom={false} className="map">
             <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Wards: GRID3 (CC BY-SA)'

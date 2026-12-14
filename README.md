@@ -43,15 +43,12 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 
 ## Deploy to Azure
 
-Two steps, each a form in the Azure portal.
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazuredeploy.json)
 
-1. **The app.** [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazuredeploy.json)
-   - Creates a Linux App Service plan (B1) and one web app (`deploy/azure/azuredeploy.json`) that serves the API and the web app on one address, from the prebuilt package (`deploy/azure/build-package.sh`).
-   - The form asks for one private value: the app's settings (provider keys and, until step 2, database and Redis URLs) as base64 JSON. The package itself contains no secrets.
-2. **Its database.** [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazure-database.json)
-   - Creates Azure Database for PostgreSQL (Flexible Server, B1ms) and Azure Managed Redis (Balanced B0) in the app's region (`deploy/azure/azure-database.json`), and points the app at them. Its existing settings are kept.
-   - The database password is generated during deployment and stored only in the app's settings.
-   - On its next start the app applies the migrations and loads the demo data by itself.
+- **What it creates:** a Linux App Service plan (B1) and one web app (`deploy/azure/azuredeploy.json`) that serves the API and the web app on one address, from the prebuilt package (`deploy/azure/build-package.sh`).
+- **Settings:** the form asks for one private value: the app's settings (PostgreSQL and Redis URLs, provider keys) as base64 JSON. The package itself contains no secrets.
+- **Database:** the Azure app shares PostgreSQL and Redis with the Render deploy, which runs migrations. To give it a database of its own instead, set `DB_SETUP=true` and its own `DATABASE_URL`: it then migrates and loads the demo data on start.
+- **Speed:** the database is in another region, so the Azure app answers public pages (map, wards, unit status) from memory and refreshes them in the background (`PUBLIC_CACHE`), and keeps rate-limit counters in memory (one instance). A reporter's tap clears its ward's pages at once.
 
 ## Quick start
 

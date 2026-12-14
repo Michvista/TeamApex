@@ -12,6 +12,7 @@ import { enqueueNudge, enqueueProblem, enqueueStatusChanged } from '../queues/in
 import { activeElection } from './elections.js';
 import { reviewedFiles, reviewedText } from './i18n.js';
 import type { TemplateKey } from './templates.js';
+import { invalidateMicroCache } from '../lib/microCache.js';
 
 export type TapStatus = Exclude<UnitStatusValue, 'unknown'>;
 export const TAP_STATUSES: TapStatus[] = ['materials_arrived', 'bvas_ok', 'voting_started', 'problem'];
@@ -142,6 +143,8 @@ export async function recordTap(
   }
 
   await refreshStatusCache(unit.id, election.id);
+  // public pages for this ward (unit status, ward detail) show the tap at once
+  invalidateMicroCache(unit.inecPuCode.slice(0, 8));
   if (applied.count > 0 && before.currentStatus !== input.status) {
     await enqueueStatusChanged(unit.id, input.status, ts.toISOString());
   }

@@ -3,6 +3,7 @@
  * accessibility media. Everything here is ward/unit aggregate data, never
  * individual voters (Build Doc §9 privacy constraints).
  */
+import { microCache } from '../lib/microCache.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { notFound } from '../lib/errors.js';
@@ -15,6 +16,8 @@ import { readinessBand, reportCardScore, riskBand } from '../services/scoring.js
 import { describeStatus, getUnitStatus } from '../services/tracker.js';
 
 export const publicRouter = Router();
+// Live unit status may be 5 s old; everything else here changes slowly (PUBLIC_CACHE=true only).
+publicRouter.use(microCache((path) => (path.endsWith('/status') ? 5_000 : 30_000)));
 
 const wardFilter = z.object({ state: z.string().optional(), lga: z.string().optional() });
 
