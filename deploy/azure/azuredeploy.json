@@ -2,7 +2,7 @@
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
   "contentVersion": "1.0.0.0",
   "metadata": {
-    "description": "Waka Go on Azure App Service (Linux, Node 22): one web app that serves the API and the web app. Uses the existing PostgreSQL and Redis; settings are sealed inside the package and unlocked with configKey."
+    "description": "Waka Go on Azure App Service (Linux, Node 22): one web app that serves the API and the web app. Uses the existing PostgreSQL and Redis. Runtime settings are passed privately as one base64 value."
   },
   "parameters": {
     "appName": {
@@ -10,9 +10,9 @@
       "defaultValue": "[concat('wakago-', uniqueString(resourceGroup().id))]",
       "metadata": { "description": "Becomes https://<appName>.azurewebsites.net. Letters, numbers and dashes; must be unique in Azure." }
     },
-    "configKey": {
+    "settings": {
       "type": "securestring",
-      "metadata": { "description": "The key Team Apex shared privately. It unlocks the app's sealed settings." }
+      "metadata": { "description": "The app's settings (database, Redis, provider keys) as one base64 value, shared privately by Team Apex. Never commit it." }
     },
     "location": {
       "type": "string",
@@ -27,7 +27,7 @@
     },
     "packageUrl": {
       "type": "string",
-      "defaultValue": "https://github.com/Michvista/waka-go/releases/download/azure-v1/wakago-azure.zip",
+      "defaultValue": "https://raw.githubusercontent.com/Michvista/waka-go/azure-package/wakago-azure.zip",
       "metadata": { "description": "The built app package." }
     }
   },
@@ -66,7 +66,7 @@
             { "name": "WEBSITE_RUN_FROM_PACKAGE", "value": "[parameters('packageUrl')]" },
             { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "false" },
             { "name": "WEBSITES_CONTAINER_START_TIME_LIMIT", "value": "600" },
-            { "name": "CONFIG_KEY", "value": "[parameters('configKey')]" },
+            { "name": "SETTINGS_B64", "value": "[parameters('settings')]" },
             { "name": "SERVE_WEB", "value": "true" },
             { "name": "WEB_APP_URL", "value": "[concat(variables('siteUrl'), '/buddy')]" },
             { "name": "CORS_ORIGINS", "value": "[concat(variables('siteUrl'), ',https://wakago.netlify.app,https://wakago-web.onrender.com,http://localhost:5173')]" },
