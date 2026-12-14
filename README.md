@@ -34,7 +34,7 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 - **Mirrors:** https://wakago.netlify.app and https://wakago-web.onrender.com (web), and https://wakago-api.onrender.com (API, free tier: the first request after idle takes about 50 s). All share one database.
 - **Demo election day:** 15 December 2026. Tracker taps only work that day. The demo election date is configurable.
 - **WhatsApp (sandbox):** send `join grow-affect` to **+1 415 523 8886**, then sign up at `/buddy` with the same number.
-- **Video (3 min):** _link to be added_. See the script in [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md).
+- **Video (3 min):** _link to be added_.
 
 | Home | Gap Map | Ward | Buddy | Reporter |
 |---|---|---|---|---|
