@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -23,7 +24,13 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      // the web app (when served from here) shows OpenStreetMap tiles and registers a service worker
+      contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], workerSrc: ["'self'", 'blob:'] } },
+    }),
+  );
   app.use(cors({ origin: corsOrigins, credentials: false }));
   app.use(
     express.json({
@@ -58,10 +65,18 @@ export function createApp() {
   // Generated audio guides (npm run audio:yarngpt). Public content, cacheable.
   app.use('/audio', express.static(fileURLToPath(new URL('../public/audio', import.meta.url)), { maxAge: '7d', index: false }));
 
+  // The built web app (frontend/dist copied to public/web), with client-side routes falling back to index.html.
+  const webDir = fileURLToPath(new URL('../public/web', import.meta.url));
+  const serveWeb = env.SERVE_WEB && existsSync(webDir);
+  if (serveWeb) {
+    app.use(express.static(webDir, { index: 'index.html', maxAge: '1h', setHeaders: (res, path) => { if (path.endsWith('sw.js') || path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
+    app.get(/^\/(?!v1\/|webhooks\/|audio\/|handoff\/|health$).*/, (req, res, next) => (req.accepts('html') ? res.sendFile(`${webDir}/index.html`) : next()));
+  }
+
   // Developer handoff page for the frontend team. It lists demo logins, so it is only served off production.
   if (env.NODE_ENV !== 'production' || env.DEPLOY_ENV === 'staging') {
     app.use('/handoff', express.static(fileURLToPath(new URL('../public/handoff', import.meta.url))));
-    app.get('/', (_req, res) => res.redirect('/handoff/'));
+    if (!serveWeb) app.get('/', (_req, res) => res.redirect('/handoff/'));
   }
 
   app.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } }));

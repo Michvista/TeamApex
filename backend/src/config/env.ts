@@ -21,6 +21,8 @@ const schema = z.object({
   PUBLIC_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
   /** run the BullMQ worker inside the API process (small/staging deploys: one service instead of two) */
   EMBEDDED_WORKER: bool.default('false'),
+  /** Also serve the built web app (public/web) from this server, e.g. a single Azure App Service */
+  SERVE_WEB: bool.default('false'),
   /** on start, load the Nnewi demo data if the database has no wards yet (never wipes data) */
   SEED_DEMO: bool.default('false'),
   /** Comma-separated list of allowed frontend origins */
