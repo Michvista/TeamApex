@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { tokens, type ApiError, type Band, type UnitStatusView } from '../lib/api'
 import { ago, fmtTime } from '../lib/format'
 import { IconAlert, IconArrowLeft, IconBroadcast, IconHome, IconInfo, IconLogout, IconMap, IconPair, IconPin, LogoMark, StatusIcon } from './icons'
+import { GuideBar } from './GuideBar'
 
 /** Header border only appears once the page scrolls under it. */
 function useScrolled() {
@@ -37,7 +38,7 @@ export function Shell({ children, title, back, actions, header = true }: { child
           {actions ? <div className="topbar-actions">{actions}</div> : null}
         </div>
       </header> : null}
-      <main className="page">{children}</main>
+      <main className="page"><GuideBar />{children}</main>
       <nav className="tabbar" aria-label="Main">
         <NavLink to="/" end><IconHome size={21} />Home</NavLink>
         <NavLink to="/map"><IconMap size={21} />Map</NavLink>
@@ -45,6 +46,7 @@ export function Shell({ children, title, back, actions, header = true }: { child
         {/* officials' tools only appear for someone logged in to that role */}
         {tokens.get('reporter') ? <NavLink to="/reporter"><IconPin size={21} />Reporter</NavLink> : null}
         {tokens.get('staff') ? <NavLink to="/staff" aria-label="Situation room"><IconBroadcast size={21} />Situation</NavLink> : null}
+        <NavLink to="/guide"><IconInfo size={21} />Guide</NavLink>
       </nav>
     </div>
   )

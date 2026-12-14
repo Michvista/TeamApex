@@ -1,0 +1,170 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Moves an existing Waka Go App Service onto its own Azure Database for PostgreSQL (and, optionally, Azure Managed Redis) in the same region. Keeps every existing app setting and adds the new connection strings. On its next start the app creates the tables and loads the demo data."
+  },
+  "parameters": {
+    "appName": {
+      "type": "string",
+      "defaultValue": "[concat('wakago-', uniqueString(resourceGroup().id))]",
+      "metadata": {
+        "description": "The existing Waka Go web app in this resource group. The default matches the name the Waka Go deploy button gives."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Keep this the same as the web app's region, so the database is close to it."
+      }
+    },
+    "redis": {
+      "type": "string",
+      "defaultValue": "Azure Managed Redis",
+      "allowedValues": [
+        "Azure Managed Redis",
+        "Keep current Redis"
+      ],
+      "metadata": {
+        "description": "Azure Managed Redis (Balanced B0) puts the cache next to the app too. If your subscription can't create it, choose Keep current Redis."
+      }
+    },
+    "demoWindowStart": {
+      "type": "string",
+      "defaultValue": "2026-12-14",
+      "metadata": {
+        "description": "First day (YYYY-MM-DD, Lagos) on which the demo election counts as today."
+      }
+    },
+    "demoWindowEnd": {
+      "type": "string",
+      "defaultValue": "2027-02-28",
+      "metadata": {
+        "description": "Last day of the demo judging window."
+      }
+    },
+    "dbPassword": {
+      "type": "securestring",
+      "defaultValue": "[concat('Wk', uniqueString(newGuid()), '-', newGuid())]",
+      "metadata": {
+        "description": "Leave as is: a random password is generated and stored only in the app's settings."
+      }
+    }
+  },
+  "variables": {
+    "useAzureRedis": "[equals(parameters('redis'), 'Azure Managed Redis')]",
+    "dbServer": "[concat(parameters('appName'), '-db')]",
+    "redisName": "[concat(parameters('appName'), '-redis')]",
+    "dbUser": "wakago",
+    "dbName": "wakago",
+    "siteConfigId": "[resourceId('Microsoft.Web/sites/config', parameters('appName'), 'appsettings')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers",
+      "apiVersion": "2024-08-01",
+      "name": "[variables('dbServer')]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Standard_B1ms",
+        "tier": "Burstable"
+      },
+      "properties": {
+        "version": "16",
+        "administratorLogin": "[variables('dbUser')]",
+        "administratorLoginPassword": "[parameters('dbPassword')]",
+        "storage": {
+          "storageSizeGB": 32
+        },
+        "backup": {
+          "backupRetentionDays": 7,
+          "geoRedundantBackup": "Disabled"
+        },
+        "highAvailability": {
+          "mode": "Disabled"
+        },
+        "network": {
+          "publicNetworkAccess": "Enabled"
+        },
+        "authConfig": {
+          "passwordAuth": "Enabled",
+          "activeDirectoryAuth": "Disabled"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules",
+      "apiVersion": "2024-08-01",
+      "name": "[concat(variables('dbServer'), '/AllowAzureServices')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('dbServer'))]"
+      ],
+      "properties": {
+        "startIpAddress": "0.0.0.0",
+        "endIpAddress": "0.0.0.0"
+      }
+    },
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/databases",
+      "apiVersion": "2024-08-01",
+      "name": "[concat(variables('dbServer'), '/', variables('dbName'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/firewallRules', variables('dbServer'), 'AllowAzureServices')]"
+      ],
+      "properties": {
+        "charset": "UTF8",
+        "collation": "en_US.utf8"
+      }
+    },
+    {
+      "condition": "[variables('useAzureRedis')]",
+      "type": "Microsoft.Cache/redisEnterprise",
+      "apiVersion": "2025-04-01",
+      "name": "[variables('redisName')]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Balanced_B0"
+      },
+      "properties": {
+        "minimumTlsVersion": "1.2"
+      }
+    },
+    {
+      "condition": "[variables('useAzureRedis')]",
+      "type": "Microsoft.Cache/redisEnterprise/databases",
+      "apiVersion": "2025-04-01",
+      "name": "[concat(variables('redisName'), '/default')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Cache/redisEnterprise', variables('redisName'))]"
+      ],
+      "properties": {
+        "clientProtocol": "Encrypted",
+        "port": 10000,
+        "clusteringPolicy": "EnterpriseCluster",
+        "evictionPolicy": "NoEviction",
+        "accessKeysAuthentication": "Enabled"
+      }
+    },
+    {
+      "type": "Microsoft.Web/sites/config",
+      "apiVersion": "2023-12-01",
+      "name": "[concat(parameters('appName'), '/appsettings')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/databases', variables('dbServer'), variables('dbName'))]",
+        "[resourceId('Microsoft.Cache/redisEnterprise/databases', variables('redisName'), 'default')]"
+      ],
+      "properties": "[union(list(variables('siteConfigId'), '2023-12-01').properties, createObject( 'DATABASE_URL', concat('postgresql://', variables('dbUser'), ':', parameters('dbPassword'), '@', reference(resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('dbServer')), '2024-08-01').fullyQualifiedDomainName, ':5432/', variables('dbName'), '?sslmode=require&connection_limit=5'), 'DB_SETUP', 'true', 'REDIS_PREFIX', if(variables('useAzureRedis'), '', 'azure:'), 'DEMO_WINDOW_START', parameters('demoWindowStart'), 'DEMO_WINDOW_END', parameters('demoWindowEnd'), 'WEBSITES_CONTAINER_START_TIME_LIMIT', '1800'), if(variables('useAzureRedis'), createObject('REDIS_URL', concat('rediss://:', listKeys(resourceId('Microsoft.Cache/redisEnterprise/databases', variables('redisName'), 'default'), '2025-04-01').primaryKey, '@', reference(resourceId('Microsoft.Cache/redisEnterprise', variables('redisName')), '2025-04-01').hostName, ':10000')), createObject()))]"
+    }
+  ],
+  "outputs": {
+    "databaseServer": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('dbServer')), '2024-08-01').fullyQualifiedDomainName]"
+    },
+    "redis": {
+      "type": "string",
+      "value": "[parameters('redis')]"
+    }
+  }
+}

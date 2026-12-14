@@ -1,10 +1,31 @@
 import type { Election } from '@prisma/client';
+import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { notFound } from '../lib/errors.js';
 import { atLocalTime } from '../lib/time.js';
 
-export async function activeElection(): Promise<Election | null> {
-  return prisma.election.findFirst({ where: { isActive: true }, orderBy: { date: 'desc' } });
+export async function activeElection(now = new Date()): Promise<Election | null> {
+  const e = await prisma.election.findFirst({ where: { isActive: true }, orderBy: { date: 'desc' } });
+  return e && inDemoWindow(e, now);
+}
+
+/** Lagos calendar date (YYYY-MM-DD) of an instant. */
+export function lagosDate(d = new Date()): string {
+  return d.toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+}
+
+/**
+ * Staging demo only: inside DEMO_WINDOW_START..DEMO_WINDOW_END, the demo election is treated as
+ * happening today, so judges can try election-day features on any day of the window. Real
+ * elections, production and dates outside the window are untouched.
+ */
+export function inDemoWindow(e: Election, now = new Date()): Election {
+  const start = env.DEMO_WINDOW_START ?? e.date.toISOString().slice(0, 10);
+  const end = env.DEMO_WINDOW_END;
+  if (env.DEPLOY_ENV !== 'staging' || !end || !e.name.includes('(demo)')) return e;
+  const today = lagosDate(now);
+  if (today < start || today > end) return e;
+  return { ...e, date: new Date(`${today}T00:00:00.000Z`) };
 }
 
 export async function requireActiveElection(): Promise<Election> {

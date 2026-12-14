@@ -1,7 +1,9 @@
 #!/bin/sh
-# Entrypoint on Azure App Service. The database is shared with the Render deploy, which already
-# runs migrations and the demo seed, so this only loads the settings and starts the API
-# (which also serves the web app when SERVE_WEB=true).
+# Entrypoint on Azure App Service. Loads the settings, then starts the API (which also serves
+# the web app when SERVE_WEB=true).
+# With DB_SETUP=true (an Azure database of its own), it first applies migrations and loads the demo
+# data if the database is empty. Without it, the database is shared with the Render deploy, which
+# migrates and seeds.
 set -e
 cd "$(dirname "$0")/.."
 if [ -n "${SETTINGS_B64:-}" ]; then
@@ -10,5 +12,12 @@ if [ -n "${SETTINGS_B64:-}" ]; then
   . /tmp/wakago.env
   set +a
   rm -f /tmp/wakago.env
+fi
+if [ "${DB_SETUP:-false}" = "true" ]; then
+  export CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1
+  echo "Applying database migrations..."
+  node node_modules/prisma/build/index.js migrate deploy
+  echo "Loading demo data if needed..."
+  node dist/cli/seed-if-empty.js
 fi
 exec node dist/server.js

@@ -108,3 +108,29 @@ describe('voice notes and reviewed translations', () => {
     expect(reviewedText({ text: 'Iranti fun {name}: {item}.', reviewedBy: 'Adebayo' }, en)).toBeUndefined();
   });
 });
+
+describe('demo judging window', async () => {
+  const { env } = await import('../src/config/env.js');
+  const { inDemoWindow, isElectionDay } = await import('../src/services/elections.js');
+  const demo = { ...election, name: 'Mock General Election (demo)', date: new Date('2026-12-15') } as Election;
+  const set = (v: Partial<typeof env>) => Object.assign(env, v);
+  const saved = { DEPLOY_ENV: env.DEPLOY_ENV, DEMO_WINDOW_START: env.DEMO_WINDOW_START, DEMO_WINDOW_END: env.DEMO_WINDOW_END };
+
+  it('treats the demo election as today inside the window (Lagos date)', () => {
+    set({ DEPLOY_ENV: 'staging', DEMO_WINDOW_START: '2026-12-14', DEMO_WINDOW_END: '2027-01-31' });
+    const now = new Date('2026-12-20T23:30:00Z'); // 00:30 on 21 Dec in Lagos
+    const e = inDemoWindow(demo, now);
+    expect(e.date.toISOString().slice(0, 10)).toBe('2026-12-21');
+    expect(isElectionDay(e, now)).toBe(true);
+    set(saved);
+  });
+
+  it('leaves dates outside the window, production and real elections alone', () => {
+    set({ DEPLOY_ENV: 'staging', DEMO_WINDOW_START: '2026-12-14', DEMO_WINDOW_END: '2027-01-31' });
+    expect(inDemoWindow(demo, new Date('2027-02-05T12:00:00Z')).date).toEqual(demo.date);
+    expect(inDemoWindow({ ...demo, name: 'General Election' }, new Date('2026-12-20T12:00:00Z')).date).toEqual(demo.date);
+    set({ DEPLOY_ENV: 'production' });
+    expect(inDemoWindow(demo, new Date('2026-12-20T12:00:00Z')).date).toEqual(demo.date);
+    set(saved);
+  });
+});

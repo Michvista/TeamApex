@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Shell } from '../components/ui'
-import { IconArrowUpRight, IconBallot, IconClock, IconHome, IconMap, IconPair, IconPin, IconShield, JourneyArt, LogoMark } from '../components/icons'
+import { IconArrowUpRight, IconBallot, IconClock, IconHome, IconInfo, IconMap, IconPair, IconPin, IconShield, JourneyArt, LogoMark } from '../components/icons'
 
 function Door({ to, kind, icon, title, children }: { to: string; kind: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -26,6 +26,12 @@ export default function Home() {
           <JourneyArt />
         </div>
       </section>
+
+      <Link to="/guide" className="guide-cta">
+        <IconInfo size={22} />
+        <span><strong>First time here?</strong> Take the 5-minute guided tour of the whole journey.</span>
+        <IconArrowUpRight size={18} />
+      </Link>
 
       <div className="doors">
         <Door to="/buddy" kind="buddy" icon={<IconPair size={26} />} title="I want to carry someone">

@@ -11,7 +11,7 @@
  */
 import { Queue, type JobsOptions } from 'bullmq';
 import type { NudgeTrigger } from '@prisma/client';
-import { bullConnection } from '../lib/redis.js';
+import { bullConnection, bullPrefix } from '../lib/redis.js';
 import type { NudgeFacts } from '../services/nudgeEngine.js';
 import type { TemplateKey } from '../services/templates.js';
 
@@ -28,7 +28,7 @@ const defaults: JobsOptions = {
 let queues: Partial<Record<QueueName, Queue>> = {};
 
 export function queue(name: QueueName): Queue {
-  if (!queues[name]) queues[name] = new Queue(name, { connection: bullConnection(), defaultJobOptions: defaults });
+  if (!queues[name]) queues[name] = new Queue(name, { connection: bullConnection(), prefix: bullPrefix, defaultJobOptions: defaults });
   return queues[name]!;
 }
 

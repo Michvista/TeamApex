@@ -329,3 +329,19 @@ details:not(.card)[open] > summary::before { transform: rotate(45deg); }
   .phase { grid-template-columns: 1fr; }
   .phase-num { grid-row: auto; margin-bottom: 6px; }
 }
+
+/* ---- Demo guide ---- */
+.guide-cta { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--card); border: 1.5px dashed var(--indigo); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
+.guide-cta > svg:first-child { color: var(--indigo); flex: none; }
+.guide-cta > svg:last-child { margin-left: auto; flex: none; }
+.guide-cta:hover { background: #f4f2ff; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.guide-step p { margin: 0; }
+.guide-step .btn { align-self: flex-start; }
+.guide-num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--indigo); color: #fff; font-weight: 800; }
+.guide-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; }
+.guide-notes svg { vertical-align: -3px; color: var(--indigo); }
+.guidebar { border: 1.5px solid var(--indigo); background: #f4f2ff; border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.guidebar p { margin: 0; }
+.guidebar-top, .guidebar-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.guidebar-top .btn-link { padding: 2px 4px; }

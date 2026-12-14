@@ -25,6 +25,13 @@ const schema = z.object({
   SERVE_WEB: bool.default('false'),
   /** on start, load the Nnewi demo data if the database has no wards yet (never wipes data) */
   SEED_DEMO: bool.default('false'),
+  /**
+   * Staging only: a judging window (YYYY-MM-DD, Lagos dates) for the demo election. On any day in the window
+   * the demo election is treated as happening today, so election-day features (reporter taps, live status,
+   * escalation) can be tried on whichever day someone visits. The stored election date never changes.
+   */
+  DEMO_WINDOW_START: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  DEMO_WINDOW_END: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** Comma-separated list of allowed frontend origins */
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
@@ -32,6 +39,8 @@ const schema = z.object({
   REDIS_URL: z.string().default('redis://localhost:6379'),
   /** PEM of a private CA that signed the Redis server's TLS certificate (rediss:// on a managed provider). Literal \n is accepted. */
   REDIS_TLS_CA: z.string().optional(),
+  /** Prefix for every Redis key (cache and queues), so two deploys can share one Redis without mixing data. */
+  REDIS_PREFIX: z.string().regex(/^[A-Za-z0-9:_-]*$/).default(''),
   /** Skip Redis TLS certificate checks. Staging only: refused in production unless DEPLOY_ENV=staging. */
   REDIS_TLS_INSECURE: bool.default('false'),
 

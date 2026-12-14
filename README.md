@@ -32,7 +32,8 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 
 - **Live app (Microsoft Azure):** https://wakago-c4dbuc43w6fao.azurewebsites.net. One App Service serves both the web app and the API; health check at [/health](https://wakago-c4dbuc43w6fao.azurewebsites.net/health).
 - **Mirrors:** https://wakago.netlify.app and https://wakago-web.onrender.com (web), and https://wakago-api.onrender.com (API, free tier: the first request after idle takes about 50 s). All share one database.
-- **Demo election day:** 15 December 2026. Tracker taps only work that day. The demo election date is configurable.
+- **Guided tour:** open [/guide](https://wakago-c4dbuc43w6fao.azurewebsites.net/guide) (or tap **Guide** in the bottom bar) for a 5-step walk through the whole journey, with one-tap demo logins.
+- **Demo election day:** the demo election counts as today on every day from 14 December 2026 to 28 February 2027, so reporter taps and live status work whenever you visit.
 - **WhatsApp (sandbox):** send `join grow-affect` to **+1 415 523 8886**, then sign up at `/buddy` with the same number.
 - **Video (3 min):** _link to be added_.
 
@@ -42,12 +43,15 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 
 ## Deploy to Azure
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazuredeploy.json)
+Two steps, each a form in the Azure portal.
 
-- **What it creates:** a Linux App Service plan (B1) and one web app, from `deploy/azure/azuredeploy.json`.
-- **What it runs:** the prebuilt package (`deploy/azure/build-package.sh`), which serves the API and the web app on one address.
-- **Settings:** the form asks for one private value: the app's settings (PostgreSQL and Redis URLs, provider keys) as base64 JSON. The package itself contains no secrets.
-- **Migrations:** the Azure app doesn't run them. Run `npx prisma migrate deploy` (and `npm run db:seed` for demo data) against the database once.
+1. **The app.** [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazuredeploy.json)
+   - Creates a Linux App Service plan (B1) and one web app (`deploy/azure/azuredeploy.json`) that serves the API and the web app on one address, from the prebuilt package (`deploy/azure/build-package.sh`).
+   - The form asks for one private value: the app's settings (provider keys and, until step 2, database and Redis URLs) as base64 JSON. The package itself contains no secrets.
+2. **Its database.** [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazure-database.json)
+   - Creates Azure Database for PostgreSQL (Flexible Server, B1ms) and Azure Managed Redis (Balanced B0) in the app's region (`deploy/azure/azure-database.json`), and points the app at them. Its existing settings are kept.
+   - The database password is generated during deployment and stored only in the app's settings.
+   - On its next start the app applies the migrations and loads the demo data by itself.
 
 ## Quick start
 

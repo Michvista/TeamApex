@@ -13,7 +13,7 @@ import { body, query } from '../lib/validate.js';
 import { queue } from '../queues/index.js';
 import { createUnmatchedRider, dissolveByReleaseCode, rematchWaitingRiders } from '../services/buddy.js';
 import { acknowledgeEscalation, runEscalationCheck } from '../services/escalation.js';
-import { activateElection, requireActiveElection } from '../services/elections.js';
+import { activateElection, activeElection, requireActiveElection } from '../services/elections.js';
 import { computeAllCards } from '../services/reportCard.js';
 import { scoreAllUnits, sendRiskBriefings } from '../services/risk.js';
 import { puDigits } from '../services/ussd.js';
@@ -36,7 +36,7 @@ function phoneFields(phone: string) {
 
 // ---- Dashboard: pilot success metrics (Build Doc §13) -------------------------------
 adminRouter.get('/dashboard', async (_req, res) => {
-  const election = await prisma.election.findFirst({ where: { isActive: true } });
+  const election = await activeElection();
   const eid = election?.id ?? '__none__';
   const [buddies, riders, ridersConfirmed, unitsTotal, unitsCovered, unitsWithTap, nudgesSent, nudgesDelivered, assistMatched, escalations, wards, cards] =
     await Promise.all([

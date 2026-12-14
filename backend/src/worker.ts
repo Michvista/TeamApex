@@ -6,7 +6,7 @@ import { Worker, type Job } from 'bullmq';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
-import { bullConnection, redis } from './lib/redis.js';
+import { bullConnection, bullPrefix, redis } from './lib/redis.js';
 import { captureException, flushSentry, initSentry } from './lib/sentry.js';
 import { closeQueues, queue, type DeliverJob, type QueueName } from './queues/index.js';
 import { processInbound } from './routes/webhooks.js';
@@ -83,6 +83,7 @@ const workers = (Object.keys(processors) as QueueName[]).map(
   (name) =>
     new Worker(name, processors[name], {
       connection: bullConnection(),
+      prefix: bullPrefix,
       concurrency: name === 'nudges' ? env.NUDGE_CONCURRENCY : name === 'inbound' ? 5 : 2,
       // WhatsApp Cloud API: 80 msg/s per number by default, up to 1,000 once Meta raises the tier.
       // The limit is shared by every worker process (BullMQ keeps it in Redis).

@@ -20,10 +20,10 @@ npm ci --silent --ignore-scripts
 npx prisma generate >/dev/null
 npm run -s build
 npm prune --omit=dev --silent
-# Azure never migrates (Render does), so drop the Prisma CLI and engines, source maps and the
-# WebAssembly/edge runtimes a Node server does not load. Keeps the package well under 100 MB.
-rm -rf node_modules/prisma node_modules/@prisma/engines node_modules/@prisma/fetch-engine \
-  node_modules/typescript node_modules/effect node_modules/fast-check node_modules/jiti
+# Keep the Prisma CLI and its schema engine (the app migrates its own Azure database with
+# DB_SETUP=true). Drop source maps and the WebAssembly/edge runtimes a Node server does not load.
+ls node_modules/@prisma/engines/schema-engine-* >/dev/null || { echo "schema engine missing"; exit 1; }
+rm -rf node_modules/typescript
 find node_modules -name "*.map" -delete
 find node_modules/@prisma/client/runtime node_modules/.prisma -name "*.wasm*" -delete
 rm -f node_modules/@prisma/client/runtime/*edge* node_modules/@prisma/client/runtime/*wasm* node_modules/@prisma/client/runtime/react-native*
