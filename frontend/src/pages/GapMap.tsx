@@ -29,43 +29,51 @@ function FitPilot({ bounds }: { bounds: LatLngBounds }) {
   return null
 }
 
-/** Everything outside the pilot area is faded, with a dashed edge around it. */
-function PilotMask({ bounds }: { bounds: LatLngBounds }) {
-  const b = bounds.pad(0.04)
-  const world: LatLngTuple[] = [[-85, -180], [-85, 180], [85, 180], [85, -180]]
-  const hole: LatLngTuple[] = [[b.getSouth(), b.getWest()], [b.getNorth(), b.getWest()], [b.getNorth(), b.getEast()], [b.getSouth(), b.getEast()]]
-  return <Polygon positions={[world, hole]} interactive={false}
-    pathOptions={{ fillColor: '#F5F1E8', fillOpacity: 0.72, color: '#2E22A3', weight: 1.5, opacity: 0.7, dashArray: '6 6' }} />
+/** Outer rings of every ward shape, as [lat, lng] (GeoJSON is [lng, lat]). */
+function outerRings(features: Feature<Geometry, Ward>[]): LatLngTuple[][] {
+  return features.flatMap((f) => {
+    const g = f.geometry
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []
+    return polys.map((p) => p[0].map(([lng, lat]) => [lat, lng] as LatLngTuple))
+  })
 }
+
+/** Everything outside the pilot wards is faded, so the wards stand out on the basemap. */
+function PilotMask({ rings }: { rings: LatLngTuple[][] }) {
+  const world: LatLngTuple[] = [[-85, -180], [-85, 180], [85, 180], [85, -180]]
+  return <Polygon positions={[world, ...rings]} interactive={false}
+    pathOptions={{ fillColor: '#F5F1E8', fillOpacity: 0.78, stroke: false }} />
+}
+
+type ColourBy = 'readiness' | 'risk'
 
 interface Summary { state: string; lga: string; wards: number; red: number; amber: number; green: number; registered: number; pvc: number; pvcCoveragePct: number }
 
 export default function GapMap() {
   const geo = useApi<FeatureCollection<Geometry, Ward>>('/v1/gapmap/wards.geojson', { pollMs: 60000 })
   const summary = useApi<Summary[]>('/v1/gapmap/summary')
-  const [showRisk, setShowRisk] = useState(true)
+  const [by, setBy] = useState<ColourBy>('readiness')
   const [sel, setSel] = useState<Ward | null>(null)
   const nav = useNavigate()
 
   const wards = useMemo(() => (geo.data?.features ?? []).map((f) => f.properties).sort((a, b) => a.readinessScore - b.readinessScore), [geo.data])
-  // the pilot area: the box around every ward shape (GeoJSON is [lng, lat])
-  const bounds = useMemo(() => {
-    const pts = (geo.data?.features ?? []).flatMap((f) => (f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : []))
-    return pts.length ? latLngBounds(pts.map(([lng, lat]) => [lat, lng] as LatLngTuple)) : NNEWI
-  }, [geo.data])
+  // the pilot area: every ward shape
+  const rings = useMemo(() => outerRings(geo.data?.features ?? []), [geo.data])
+  const bounds = useMemo(() => (rings.length ? latLngBounds(rings.flat()) : NNEWI), [rings])
 
   const style = (f?: Feature<Geometry, Ward>): PathOptions => {
     const w = f!.properties
+    const picked = sel?.code === w.code
     return {
-      fillColor: BAND_COLOR[w.readinessBand], fillOpacity: sel?.code === w.code ? 0.75 : 0.5,
-      color: showRisk ? BAND_COLOR[w.riskBand] : '#17142E', weight: showRisk ? (w.riskBand === 'red' ? 4 : w.riskBand === 'amber' ? 2.5 : 1) : 1,
-      dashArray: showRisk && w.riskBand !== 'green' ? '6 4' : undefined,
+      fillColor: BAND_COLOR[by === 'risk' ? w.riskBand : w.readinessBand], fillOpacity: picked ? 0.8 : 0.55,
+      color: picked ? '#17142E' : '#FFFFFF', weight: picked ? 3 : 1.5, opacity: 1, lineJoin: 'round',
     }
   }
   const onEach = (f: Feature<Geometry, Ward>, layer: Layer) => {
     const w = f.properties
     layer.bindTooltip(`<strong>${w.name}</strong><br/>Readiness ${w.readinessScore} · PVC ${w.pvcCoveragePct}%<br/>Risk ${w.riskScore}`, { sticky: true })
     layer.on('click', () => setSel(w))
+    layer.on('add', () => { if (sel?.code === w.code) (layer as Layer & { bringToFront(): void }).bringToFront() })
   }
 
   const tot = summary.data?.reduce((a, s) => ({ wards: a.wards + s.wards, red: a.red + s.red, registered: a.registered + s.registered, pvc: a.pvc + s.pvc }), { wards: 0, red: 0, registered: 0, pvc: 0 })
@@ -73,7 +81,7 @@ export default function GapMap() {
   return (
     <Shell title="Gap Map">
       <h1 className="h2">Where voters are not ready yet</h1>
-      <p className="muted">Fill colour is <strong>readiness</strong> (PVC coverage, relocated units, past turnout). The border is the <strong>election-day risk</strong> forecast.</p>
+      <p className="muted">Colour each ward by <strong>readiness</strong> (PVC coverage, relocated units, past turnout) or by the <strong>election-day risk</strong> forecast. Tap a ward for details.</p>
       {tot ? (
         <div className="stats">
           <Stat label="Wards" value={tot.wards} />
@@ -85,17 +93,21 @@ export default function GapMap() {
       <div className="map-wrap">
         {geo.loading && !geo.data ? <Loading what="Loading map" /> : geo.error && !geo.data ? <ErrorBox error={geo.error} retry={() => geo.reload()} /> : (
           <MapContainer bounds={bounds} maxBoundsViscosity={1} scrollWheelZoom={false} className="map">
-            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Wards: GRID3 (CC BY-SA)'
+              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" subdomains="abcd" />
             <FitPilot bounds={bounds} />
-            <PilotMask bounds={bounds} />
-            <GeoJSON key={`${showRisk}-${sel?.code}-${geo.data?.features.length}`} data={geo.data!} style={style} onEachFeature={onEach} />
+            <PilotMask rings={rings} />
+            <GeoJSON key={`${by}-${sel?.code}-${geo.data?.features.length}`} data={geo.data!} style={style} onEachFeature={onEach} />
           </MapContainer>
         )}
         <div className="legend">
-          <span><i style={{ background: BAND_COLOR.red }} /> Not ready</span>
-          <span><i style={{ background: BAND_COLOR.amber }} /> Getting there</span>
-          <span><i style={{ background: BAND_COLOR.green }} /> Ready</span>
-          <label className="check small"><input type="checkbox" checked={showRisk} onChange={(e) => setShowRisk(e.target.checked)} /> Risk border</label>
+          <div className="seg" role="group" aria-label="Colour wards by">
+            <button type="button" aria-pressed={by === 'readiness'} onClick={() => setBy('readiness')}>Readiness</button>
+            <button type="button" aria-pressed={by === 'risk'} onClick={() => setBy('risk')}>Risk</button>
+          </div>
+          <span><i style={{ background: BAND_COLOR.red }} /> {by === 'risk' ? 'High risk' : 'Not ready'}</span>
+          <span><i style={{ background: BAND_COLOR.amber }} /> {by === 'risk' ? 'Medium' : 'Getting there'}</span>
+          <span><i style={{ background: BAND_COLOR.green }} /> {by === 'risk' ? 'Low risk' : 'Ready'}</span>
         </div>
       </div>
 
@@ -125,7 +137,7 @@ export default function GapMap() {
           ))}
         </ul>
       </section>
-      <DemoNote>Pilot area: Nnewi South and Nnewi North, Anambra. Ward and unit names and codes are real INEC data. Ward figures (registered voters, PVC, turnout) are illustrative demo numbers, not official statistics. Ward shapes are approximate.</DemoNote>
+      <DemoNote>Pilot area: Nnewi South and Nnewi North, Anambra. Ward and unit names and codes are real INEC data. Ward figures (registered voters, PVC, turnout) are illustrative demo numbers, not official statistics. Ward shapes are GRID3 operational ward boundaries (v4.0, CC BY-SA 4.0), not official INEC boundaries.</DemoNote>
     </Shell>
   )
 }

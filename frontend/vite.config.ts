@@ -28,7 +28,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.hostname.endsWith('tile.openstreetmap.org'),
+            urlPattern: ({ url }) => url.hostname.endsWith('basemaps.cartocdn.com'),
             handler: 'CacheFirst',
             options: { cacheName: 'map-tiles', expiration: { maxEntries: 400, maxAgeSeconds: 7 * 86400 } },
           },

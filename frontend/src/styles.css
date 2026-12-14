@@ -345,3 +345,7 @@ details:not(.card)[open] > summary::before { transform: rotate(45deg); }
 .guidebar p { margin: 0; }
 .guidebar-top, .guidebar-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .guidebar-top .btn-link { padding: 2px 4px; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 11px; overflow: hidden; }
+.seg button { border: 0; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.seg button:focus-visible { outline: 3px solid var(--indigo); outline-offset: -3px; }

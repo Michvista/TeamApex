@@ -24,6 +24,7 @@ import { snapshotBaselines } from './reportCard.js';
 import { CHECKLIST_ITEMS } from './templates.js';
 import { pvcCoverage, readinessScore } from './scoring.js';
 import { importInecUnits, readInecUnits } from './inecData.js';
+import { wardBoundaries } from './wardBoundaries.js';
 
 let seed = 42;
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -57,7 +58,7 @@ const PILOT_LGAS = ['Nnewi South', 'Nnewi North'];
 const STORY_WARD = '04-15-13'; // Ukpor I
 const STORY_UNIT = '04-15-13-001'; // Umuezeani Village Hall I
 
-/** Placeholder boundary around the ward's units until GRID3 boundaries are loaded (npm run import:boundaries). */
+/** Fallback boundary around a ward's units, for wards outside the GRID3 file. */
 function square(lat: number, lng: number, d = 0.012) {
   return { type: 'Polygon', coordinates: [[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]] };
 }
@@ -141,7 +142,7 @@ export async function seedDemo({ reset }: { reset: boolean }) {
         pvcCollectedEst: Math.round(registered * coverage),
         historicalTurnoutPct: Math.round(turnout * 10) / 10,
         inecOfficePhone: '+2348000000099',
-        boundary: pts.length ? square(lat, lng) : undefined,
+        boundary: wardBoundaries().get(ward.inecWardCode) ?? (pts.length ? square(lat, lng) : undefined),
         relocatedUnitCount: relocated,
         pvcCoveragePct: pvcCoverage(registered, Math.round(registered * coverage)),
         readinessScore: readinessScore({ registeredVoters: registered, pvcCollectedEst: Math.round(registered * coverage), historicalTurnoutPct: turnout, unitCount: ward.units.length, relocatedUnitCount: relocated }),

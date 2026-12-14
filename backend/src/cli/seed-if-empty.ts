@@ -8,6 +8,7 @@
 import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { DEMO_ELECTION_DATE, DEMO_ELECTION_NAME, seedDemo } from '../services/demoSeed.js';
+import { syncWardBoundaries } from '../services/wardBoundaries.js';
 
 async function main() {
   const active = await prisma.election.findFirst({ where: { isActive: true }, select: { date: true, name: true } });
@@ -19,9 +20,11 @@ async function main() {
   if (env.DEPLOY_ENV === 'staging' && isDemo && current && (dateChanged || seedChanged)) {
     console.log(`Demo seed changed (${active?.name} ${current} -> ${DEMO_ELECTION_NAME} ${wanted}): resetting staging demo data.`);
     await seedDemo({ reset: true });
-    return;
+  } else {
+    await seedDemo({ reset: false });
   }
-  await seedDemo({ reset: false });
+  const updated = await syncWardBoundaries();
+  if (updated) console.log(`Updated ${updated} ward boundaries from the GRID3 file.`);
 }
 
 main()
