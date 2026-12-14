@@ -1,10 +1,10 @@
 # Demo video script (under 3 minutes)
 
-**Record on:** https://wakago.netlify.app (phone-sized browser window, or a real phone), with a WhatsApp phone that has joined the Twilio sandbox (send `join grow-affect` to +1 415 523 8886).
+**Record on:** https://wakago-c4dbuc43w6fao.azurewebsites.net (phone-sized browser window, or a real phone), with a WhatsApp phone that has joined the Twilio sandbox (send `join grow-affect` to +1 415 523 8886).
 
 **Before recording**
 
-1. Open https://wakago-api.onrender.com/health a minute early so the free server is awake.
+1. Open https://wakago-api.onrender.com/health a minute early: WhatsApp messages go through that free server, which sleeps when idle.
 2. Sign up a fresh Buddy at `/buddy` on the recording phone, so the WhatsApp welcome arrives during the take. Staging resets demo data when the demo date changes, so do this on the day.
 
 **Settings:** 1080p, screen capture plus voice-over. Keep each shot short. The times below add up to about 2:50.

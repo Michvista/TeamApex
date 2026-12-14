@@ -136,7 +136,8 @@ flowchart LR
 ## 7. Deployment and operations
 
 - **Local.** `docker compose up --build`, or the steps in the README. With no provider keys, every provider runs in mock mode and messages are logged instead of sent.
-- **Staging (live demo).**
+- **Azure (main live demo).** One Linux App Service (B1) in the hackathon's resource group, running a prebuilt package that serves both the API and the web app (`deploy/azure/`). Settings are entered privately at deploy time. It shares the database and Redis with the Render deploy, which runs migrations and handles WhatsApp webhooks.
+- **Staging (mirror).**
   - API: Render free tier, Docker, Ohio.
   - Database and Redis: Neon Postgres and Upstash Redis.
   - Frontend: Netlify, with a Render static site as backup.

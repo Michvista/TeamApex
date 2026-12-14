@@ -30,8 +30,8 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 
 ## Demo
 
-- **Live app:** https://wakago.netlify.app (backup: https://wakago-web.onrender.com)
-- **API health:** https://wakago-api.onrender.com/health. It's on a free tier: the first request after idle takes about 50 s.
+- **Live app (Microsoft Azure):** https://wakago-c4dbuc43w6fao.azurewebsites.net. One App Service serves both the web app and the API; health check at [/health](https://wakago-c4dbuc43w6fao.azurewebsites.net/health).
+- **Mirrors:** https://wakago.netlify.app and https://wakago-web.onrender.com (web), and https://wakago-api.onrender.com (API, free tier: the first request after idle takes about 50 s). All share one database.
 - **Demo election day:** 15 December 2026. Tracker taps only work that day. The demo election date is configurable.
 - **WhatsApp (sandbox):** send `join grow-affect` to **+1 415 523 8886**, then sign up at `/buddy` with the same number.
 - **Video (3 min):** _link to be added_. See the script in [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md).
@@ -39,6 +39,15 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 | Home | Gap Map | Ward | Buddy | Reporter |
 |---|---|---|---|---|
 | ![Home](docs/screenshots/home.png) | ![Gap Map](docs/screenshots/gap-map.png) | ![Ward](docs/screenshots/ward.png) | ![Buddy](docs/screenshots/buddy.png) | ![Reporter](docs/screenshots/reporter.png) |
+
+## Deploy to Azure
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FMichvista%2Fwaka-go%2Fmain%2Fdeploy%2Fazure%2Fazuredeploy.json)
+
+- **What it creates:** a Linux App Service plan (B1) and one web app, from `deploy/azure/azuredeploy.json`.
+- **What it runs:** the prebuilt package (`deploy/azure/build-package.sh`), which serves the API and the web app on one address.
+- **Settings:** the form asks for one private value: the app's settings (PostgreSQL and Redis URLs, provider keys) as base64 JSON. The package itself contains no secrets.
+- **Migrations:** the Azure app doesn't run them. Run `npx prisma migrate deploy` (and `npm run db:seed` for demo data) against the database once.
 
 ## Quick start
 
