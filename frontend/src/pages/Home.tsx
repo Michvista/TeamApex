@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Shell } from '../components/ui'
-import { IconArrowUpRight, IconBallot, IconClock, IconHome, IconInfo, IconMap, IconPair, IconPin, IconShield, JourneyArt, LogoMark } from '../components/icons'
+import { IconArrowUpRight, IconBallot, IconClock, IconHome, IconInfo, IconMap, IconSpeaker, IconPair, IconPin, IconShield, JourneyArt, LogoMark } from '../components/icons'
 
 function Door({ to, kind, icon, title, children }: { to: string; kind: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
@@ -41,6 +41,12 @@ export default function Home() {
           See which wards are not ready and your polling unit's live status.
         </Door>
       </div>
+
+      <Link to="/listen" className="guide-cta">
+        <IconSpeaker size={22} />
+        <span><strong>Prefer to listen?</strong> Short audio guides in English and Pidgin: PVC, your polling unit, your rights.</span>
+        <IconArrowUpRight size={18} />
+      </Link>
 
       <section className="how">
         <h2 className="h2">How it works</h2>

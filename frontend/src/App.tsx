@@ -8,6 +8,7 @@ import Staff from './pages/Staff'
 import UnitPage from './pages/UnitPage'
 import WardPage from './pages/WardPage'
 import Guide from './pages/Guide'
+import Listen from './pages/Listen'
 
 // Leaflet is the heaviest dependency: load it only on the map
 const GapMap = lazy(() => import('./pages/GapMap'))
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/reporter" element={<Reporter />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/guide" element={<Guide />} />
+          <Route path="/listen" element={<Listen />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </Suspense>

@@ -355,3 +355,7 @@ details:not(.card)[open] > summary::before { transform: rotate(45deg); }
 .locator-country { fill: #e8e3d6; stroke: #8a849e; stroke-width: 1; stroke-linejoin: round; }
 .locator-state { fill: var(--indigo); opacity: 0.85; }
 .locator-dot { fill: #ffc21a; stroke: var(--ink); stroke-width: 1.5; }
+.seg-lg button { padding: 10px 18px; font-size: 15px; }
+.listen-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.listen-item p { margin: 0; }
+.listen-item audio { width: 100%; height: 44px; }

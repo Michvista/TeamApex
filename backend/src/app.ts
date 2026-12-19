@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import compression from 'compression';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -31,6 +32,8 @@ export function createApp() {
       contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], workerSrc: ["'self'", 'blob:'] } },
     }),
   );
+  // gzip/brotli: the web app and JSON shrink to about a third, which matters most on 2G
+  app.use(compression({ threshold: 1024 }));
   app.use(cors({ origin: corsOrigins, credentials: false }));
   app.use(
     express.json({
@@ -69,7 +72,10 @@ export function createApp() {
   const webDir = fileURLToPath(new URL('../public/web', import.meta.url));
   const serveWeb = env.SERVE_WEB && existsSync(webDir);
   if (serveWeb) {
-    app.use(express.static(webDir, { index: 'index.html', maxAge: '1h', setHeaders: (res, path) => { if (path.endsWith('sw.js') || path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
+    app.use(express.static(webDir, { index: 'index.html', maxAge: '1h', setHeaders: (res, path) => {
+      if (path.endsWith('sw.js') || path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      else if (path.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); // content-hashed file names
+    } }));
     app.get(/^\/(?!v1\/|webhooks\/|audio\/|handoff\/|health$).*/, (req, res, next) => (req.accepts('html') ? res.sendFile(`${webDir}/index.html`) : next()));
   }
 

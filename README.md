@@ -48,7 +48,8 @@ See **[PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)**. It covers Track 3 problem 
 - **What it creates:** a Linux App Service plan (B1) and one web app (`deploy/azure/azuredeploy.json`) that serves the API and the web app on one address, from the prebuilt package (`deploy/azure/build-package.sh`).
 - **Settings:** the form asks for one private value: the app's settings (PostgreSQL and Redis URLs, provider keys) as base64 JSON. The package itself contains no secrets.
 - **Database:** the Azure app shares PostgreSQL and Redis with the Render deploy, which runs migrations. To give it a database of its own instead, set `DB_SETUP=true` and its own `DATABASE_URL`: it then migrates and loads the demo data on start.
-- **Speed:** the database is in another region, so the Azure app answers public pages (map, wards, unit status) from memory and refreshes them in the background (`PUBLIC_CACHE`), and keeps rate-limit counters in memory (one instance). A reporter's tap clears its ward's pages at once.
+- **Speed:** the database is in another region, so the Azure app answers public pages (map, wards, unit status) from memory and refreshes them in the background (`PUBLIC_CACHE`), and keeps rate-limit counters in memory (one instance). A reporter's tap clears its ward's pages at once. Responses are compressed, so the web app is about 200 KB on first load.
+- **Optional Azure services:** set `keyVault=true` to keep the settings in Azure Key Vault (read by the app's managed identity, not stored as a plain app setting), and `appInsights=true` for Application Insights monitoring (no code change; log ingestion capped at 0.1 GB a day). Both are off by default.
 
 ## Quick start
 
@@ -130,7 +131,7 @@ From **[docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md)**. Every number is
 | AI messages sent as written (passed every check) | 96.7% (run 1: 80.0%) | same | Failures fall back to reviewed templates |
 | Delivered AI messages with any claim not in the facts (LLM judge) | 10.3% (95% CI 4.8–20.8%) | same | Mostly harmless advice; human check of the judge pending |
 | Translation chrF vs organisers' FAQ (no tone marks) | pcm 66.7 · ha 50.6 · yo 49.3 · ig 49.2 | 20 FAQ questions | Copy-English baseline 9–47; drafts still need native review |
-| WCAG 2.2 AA violations (axe-core) | **0** on 7 pages (1 before fix) | Live app | Automated audit only |
+| WCAG 2.2 AA violations (axe-core) | **0** on 9 pages (1 before fix) | Live app | Automated audit only |
 | Load on emulated 2G | Heading visible in 4.8 s, 201 KB | Live app, cold cache | Works offline after first visit |
 | Automated tests | 80 passing | Unit + end-to-end | CI on every push |
 
@@ -152,9 +153,9 @@ See **[SAFETY_AND_LIMITATIONS.md](SAFETY_AND_LIMITATIONS.md)** (risk register, N
   - English and Nigerian Pidgin: reviewed.
   - Hausa, Yoruba and Igbo: machine drafts awaiting native-speaker review. The app says so, and production refuses to serve unreviewed text.
 - **Accessibility.**
-  - Automated WCAG 2.2 AA audit (axe-core) on 7 pages: no violations after the fix in this release.
+  - Automated WCAG 2.2 AA audit (axe-core) on 9 pages: no violations after the fix in this release.
   - Assistance types: walking help, audio, sign language. Recording one requires the Rider's consent.
-  - Audio guides in English and Pidgin (5 topics).
+  - Audio guides in English and Pidgin (5 topics), playable in the web app at `/listen` for people who prefer listening to reading.
   - Plain-language and "simplified" literacy mode.
 - **Low bandwidth.**
   - 201 KB first load; about 5 s on emulated 2G.

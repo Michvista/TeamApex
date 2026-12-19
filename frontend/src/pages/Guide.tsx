@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Shell } from '../components/ui'
-import { IconArrowRight, IconInfo, IconMessage, IconPhone, IconShield } from '../components/icons'
+import { IconArrowRight, IconInfo, IconMessage, IconPhone, IconShield, IconSpeaker } from '../components/icons'
 import { TOUR, tour } from '../lib/tour'
 
 export default function Guide() {
@@ -40,6 +40,7 @@ export default function Guide() {
           <li><strong>Demo logins.</strong> On this demo site, one-time codes appear on screen instead of by SMS.</li>
           <li><IconMessage size={16} /> <strong>WhatsApp.</strong> Send <code>join grow-affect</code> to +1 415 523 8886 (Twilio sandbox), then sign up as a Buddy with the same number to get messages there.</li>
           <li><IconPhone size={16} /> <strong>No smartphone?</strong> Reporters and voters can also use USSD and SMS. These run on the Africa's Talking sandbox, so they can't be dialled from a real phone yet.</li>
+          <li><IconSpeaker size={16} /> <strong>Can't read easily?</strong> <Link to="/listen">Audio guides</Link> in English and Pidgin cover the PVC, the polling unit, what to bring, the queue and voters' rights.</li>
           <li><IconShield size={16} /> <strong>Nonpartisan.</strong> Waka Go only handles logistics. It never mentions parties or candidates, and never transports voters.</li>
         </ul>
       </section>

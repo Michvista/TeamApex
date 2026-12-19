@@ -8,7 +8,7 @@ We map each Track 3 success criterion to what we measured ([brief](01_technical_
 |---|---|---|
 | Hallucination rate (target: zero unsupported answers) | Unsupported claims in LLM messages, before and after guardrails, including adversarial inputs | 4.1 |
 | Per-language quality with native-reviewer sign-off | chrF of our translation drafts against the organisers' FAQ translations; review status | 4.2 |
-| WCAG audit results | axe-core WCAG 2.2 A and AA on 7 pages | 7 |
+| WCAG audit results | axe-core WCAG 2.2 A and AA on 9 pages | 7 |
 | Works on low-end phones and 2G | Load time and size on emulated 2G and 3G; offline reload; USSD and SMS paths | 6 |
 | Usability test with real users (with consent) | **Not done yet**; plan in section 10 | 10 |
 | No invented electoral rules or dates (red line) | Invented numbers and times are rejected; there is no free-form Q&A | 4.1 |
@@ -121,17 +121,19 @@ The synthetic rows come from the same logistic family, so this confirms that the
 | 3G (750 kbps, 100 ms RTT) | Home | 2.1 s | 201 KB |
 | 3G | Buddy | 2.0 s | 201 KB |
 
+The Azure App Service build serves the web app from Express on the same origin as the API. Without compression it sent 454 KB and took 12.7 s on 2G. Since 19 Dec 2026 Express compresses responses (gzip/brotli) and gives content-hashed assets a one-year immutable cache. Measured again on that build: Home **4.7 s, 206 KB** on 2G and 1.9 s on 3G.
+
 - **Offline.** After one visit, `/buddy` reloads and renders with the network off (PWA service worker). The reporter tracker queues taps offline and syncs them later; late syncs are flagged.
 - **No-internet channels.** USSD and SMS cover voter lookup, reporter taps and Rider release. They are tested end to end in the test suite.
 
 ## 7. Usability and accessibility testing
 
-**Automated WCAG audit.** axe-core 4.10, WCAG 2.0, 2.1 and 2.2 A and AA rules, on 7 pages: `/`, `/map`, `/ward/04-15-13`, `/unit/04-15-13-001`, `/buddy`, `/reporter` and `/staff`.
+**Automated WCAG audit.** axe-core 4.10, WCAG 2.0, 2.1 and 2.2 A and AA rules, on 9 pages: `/`, `/map`, `/ward/04-15-13`, `/unit/04-15-13-001`, `/buddy`, `/reporter`, `/staff`, `/guide` and `/listen`.
 
 | Run | Violations |
 |---|---|
 | Before fix (`accessibility_network_before_fix.json`) | 1 rule on 1 page: colour contrast. The green risk chip measured 4.3:1; at least 4.5:1 is required. |
-| After fix (`accessibility_network_after_fix.json`) | **0** on all 7 pages |
+| After fix (`accessibility_network_after_fix.json`) | **0** on all 7 pages. Re-run on 19 Dec 2026 after adding `/guide` and `/listen`: **0** on all 9 pages |
 
 The fix darkened `--ok` from `#138a56` to `#107a4c`, giving 5.3:1.
 

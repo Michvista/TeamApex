@@ -9,7 +9,7 @@ import { getLlmHealth } from '../lib/llmHealth.js';
 import { encryptPhone, hashPhone, hashPin, randomDigits } from '../lib/crypto.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
-import { body, query } from '../lib/validate.js';
+import { body, patchOf, query } from '../lib/validate.js';
 import { queue } from '../queues/index.js';
 import { createUnmatchedRider, dissolveByReleaseCode, rematchWaitingRiders } from '../services/buddy.js';
 import { acknowledgeEscalation, runEscalationCheck } from '../services/escalation.js';
@@ -75,13 +75,19 @@ adminRouter.get('/dashboard', async (_req, res) => {
 });
 
 // ---- Elections ------------------------------------------------------------------------
-const electionInput = z.object({
+// Edits change only the fields sent, so the patch schema has no defaults (zod 4 applies defaults inside optional fields).
+const electionPatch = z.object({
   name: z.string().min(3),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  pollOpenTime: hhmm,
+  escalationThreshold: hhmm,
+  escalationOverrides: z.record(z.string(), hhmm),
+  pvcCollectionDeadline: z.string().datetime({ offset: true }),
+}).partial();
+const electionInput = electionPatch.required({ name: true, date: true }).extend({
   pollOpenTime: hhmm.default('08:30'),
   escalationThreshold: hhmm.default('10:00'),
-  escalationOverrides: z.record(hhmm).default({}),
-  pvcCollectionDeadline: z.string().datetime({ offset: true }).optional(),
+  escalationOverrides: z.record(z.string(), hhmm).default({}),
 });
 
 adminRouter.get('/elections', async (_req, res) => res.json(await prisma.election.findMany({ orderBy: { date: 'desc' } })));
@@ -92,7 +98,7 @@ adminRouter.post('/elections', requireStaff('admin'), async (req, res) => {
 });
 
 adminRouter.patch('/elections/:id', requireStaff('admin', 'inec'), async (req, res) => {
-  const i = body(req, electionInput.partial());
+  const i = body(req, electionPatch);
   res.json(
     await prisma.election.update({
       where: { id: String(req.params.id) },
@@ -161,7 +167,7 @@ adminRouter.post('/import/units', requireStaff('admin', 'inec'), async (req, res
 
 /** Update aggregates for a ward (e.g. new INEC PVC collection figures). */
 adminRouter.patch('/wards/:code', requireStaff('admin', 'inec', 'cso'), async (req, res) => {
-  const i = body(req, wardImport.omit({ inecWardCode: true }).partial());
+  const i = body(req, patchOf(wardImport.omit({ inecWardCode: true })));
   const w = await prisma.ward.update({ where: { inecWardCode: String(req.params.code) }, data: i });
   res.json(await recomputeWardReadiness(w.id));
 });

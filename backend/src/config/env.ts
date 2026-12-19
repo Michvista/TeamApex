@@ -15,20 +15,20 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   /** Render sets RENDER_EXTERNAL_URL automatically */
   /** Use machine-drafted ha/yo/ig translations before native-speaker review. Staging only (demos). */
-  I18N_USE_DRAFTS: bool.default('false'),
+  I18N_USE_DRAFTS: bool.prefault('false'),
   /** The frontend's public address (sign-up link in WhatsApp replies). Unset: replies say "the Waka Go app". */
   WEB_APP_URL: z.string().url().optional(),
   PUBLIC_BASE_URL: z.string().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:4000'),
   /** run the BullMQ worker inside the API process (small/staging deploys: one service instead of two) */
-  EMBEDDED_WORKER: bool.default('false'),
+  EMBEDDED_WORKER: bool.prefault('false'),
   /** Also serve the built web app (public/web) from this server, e.g. a single Azure App Service */
-  SERVE_WEB: bool.default('false'),
+  SERVE_WEB: bool.prefault('false'),
   /** Answer public GETs from memory and refresh them in the background (see lib/microCache.ts). */
-  PUBLIC_CACHE: bool.default('false'),
+  PUBLIC_CACHE: bool.prefault('false'),
   /** "memory" keeps rate-limit counters in this process instead of Redis: only for a single-instance deploy. */
   RATE_LIMIT_STORE: z.enum(['redis', 'memory']).default('redis'),
   /** on start, load the Nnewi demo data if the database has no wards yet (never wipes data) */
-  SEED_DEMO: bool.default('false'),
+  SEED_DEMO: bool.prefault('false'),
   /**
    * Staging only: a judging window (YYYY-MM-DD, Lagos dates) for the demo election. On any day in the window
    * the demo election is treated as happening today, so election-day features (reporter taps, live status,
@@ -46,7 +46,7 @@ const schema = z.object({
   /** Prefix for every Redis key (cache and queues), so two deploys can share one Redis without mixing data. */
   REDIS_PREFIX: z.string().regex(/^[A-Za-z0-9:_-]*$/).default(''),
   /** Skip Redis TLS certificate checks. Staging only: refused in production unless DEPLOY_ENV=staging. */
-  REDIS_TLS_INSECURE: bool.default('false'),
+  REDIS_TLS_INSECURE: bool.prefault('false'),
 
   JWT_SECRET: z.string().min(16),
   /** Buddy / reporter token lifetime */
@@ -62,7 +62,7 @@ const schema = z.object({
   PHONE_ENC_KEY: z.string().min(32, 'PHONE_ENC_KEY must be 64 hex chars or a random string of 32+ characters'),
 
   /** When true, OTP codes are returned in the API response. Never allowed in production. */
-  DEV_MODE: bool.default('false'),
+  DEV_MODE: bool.prefault('false'),
   OTP_TTL_SECONDS: z.coerce.number().default(300),
   /** Max OTP SMS per day across all numbers (cost / abuse ceiling) */
   OTP_DAILY_BUDGET: z.coerce.number().default(5000),
@@ -127,7 +127,7 @@ const schema = z.object({
 
   // --- Weather ---
   WEATHER_API_URL: z.string().default('https://api.open-meteo.com/v1/forecast'),
-  WEATHER_ENABLED: bool.default('false'),
+  WEATHER_ENABLED: bool.prefault('false'),
 
   /** JSON file written by `npm run risk:train`; defaults are used when unset */
   RISK_WEIGHTS_FILE: z.string().optional(),
@@ -139,7 +139,7 @@ const schema = z.object({
   STALE_STATUS_MINUTES: z.coerce.number().default(120),
   DATA_RETENTION_DAYS: z.coerce.number().default(90),
   ESCALATION_MAX_ATTEMPTS: z.coerce.number().default(6),
-  RUN_SCHEDULERS: bool.default('true'),
+  RUN_SCHEDULERS: bool.prefault('true'),
   HTTP_TIMEOUT_MS: z.coerce.number().default(10000),
 
   SENTRY_DSN: z.string().optional(),

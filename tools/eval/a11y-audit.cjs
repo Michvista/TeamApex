@@ -6,14 +6,14 @@ const path = require('path');
 const AXE = fs.readFileSync(path.join(__dirname, 'node_modules/axe-core/axe.min.js'), 'utf8');
 const base = process.argv[2] || 'https://wakago.netlify.app';
 const out = process.argv[3] || '.';
-const PAGES = ['/', '/map', '/ward/04-15-13', '/unit/04-15-13-001', '/buddy', '/reporter', '/staff'];
+const PAGES = ['/', '/map', '/ward/04-15-13', '/unit/04-15-13-001', '/buddy', '/reporter', '/staff', '/guide', '/listen'];
 
 (async () => {
   const browser = await chromium.launch();
   const report = { base, date: new Date().toISOString(), axe: [], network: [], offline: null };
 
   // 1. axe on each page, phone viewport
-  const ctx = await browser.newContext({ ...devices['Pixel 5'] });
+  const ctx = await browser.newContext({ ...devices['Pixel 5'], bypassCSP: true }); // axe is injected as an inline script
   for (const p of PAGES) {
     const page = await ctx.newPage();
     await page.goto(base + p, { waitUntil: 'networkidle', timeout: 90000 }).catch(() => {});

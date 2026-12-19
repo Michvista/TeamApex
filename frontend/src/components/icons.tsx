@@ -156,6 +156,10 @@ export const IconRefresh = (p: P) => (
   <Svg {...p}><path d="M20.5 12a8.5 8.5 0 0 1-15.2 5.2M3.5 12A8.5 8.5 0 0 1 18.7 6.8M19 3v4h-4M5 21v-4h4" /></Svg>
 )
 
+export const IconSpeaker = (p: P) => (
+  <Svg {...p}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></Svg>
+)
+
 export const IconInfo = (p: P) => (
   <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6h.01" /></Svg>
 )

@@ -134,3 +134,13 @@ describe('demo judging window', async () => {
     set(saved);
   });
 });
+
+describe('patch schemas', async () => {
+  const { z } = await import('zod');
+  const { patchOf } = await import('../src/lib/validate.js');
+  it('leave fields that were not sent untouched (no defaults filled in)', () => {
+    const s = z.object({ name: z.string(), pvcStatus: z.enum(['unknown', 'confirmed']).default('unknown') });
+    expect(patchOf(s).parse({ name: 'Mama' })).toEqual({ name: 'Mama' });
+    expect(patchOf(s).parse({ pvcStatus: 'confirmed' })).toEqual({ pvcStatus: 'confirmed' });
+  });
+});

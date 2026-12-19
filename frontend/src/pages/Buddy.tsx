@@ -6,7 +6,7 @@ import { ago, fmtDate, fmtTime, LANGS } from '../lib/format'
 import { DEMO, PhoneLogin } from '../components/PhoneLogin'
 import { MessageText } from '../components/MessageText'
 import { BandChip, ErrorBox, Loading, Shell, StatusCard, LogoutButton } from '../components/ui'
-import { IconAlert, IconArrowUpRight, IconCard, IconCheck, IconClock, IconMessage, IconPhone, IconShield } from '../components/icons'
+import { IconAlert, IconArrowUpRight, IconCard, IconCheck, IconClock, IconMessage, IconPhone, IconShield, IconSpeaker } from '../components/icons'
 
 export default function Buddy() {
   const [, force] = useState(0)
@@ -130,6 +130,11 @@ function BuddyHome({ onLogout }: { onLogout: () => void }) {
       ))}
 
       <RiderSection riders={riders} buddy={b} onChange={reloadAll} />
+
+      <Link to="/listen" className="guide-cta">
+        <IconSpeaker size={22} />
+        <span><strong>Play the audio guides to your Rider.</strong> PVC, polling unit, what to bring, the queue and their rights, in English or Pidgin.</span>
+      </Link>
 
       <section className="card">
         <h3 className="h3 h3-ico"><IconMessage size={20} /> Messages</h3>

@@ -73,7 +73,8 @@
 
 - Separate tokens for Buddies, reporters and staff.
 - Staff roles: admin, CSO, coordinator.
-- Secrets are only in environment variables, and production refuses to start with dev mode, placeholder keys or missing webhook secrets.
+- Secrets are only in environment variables, and production refuses to start with dev mode, placeholder keys or missing webhook secrets. The Azure template can instead keep them in Azure Key Vault (`keyVault=true`), read by the app's managed identity.
+- Dependencies: `npm audit` reports 0 known vulnerabilities in the backend and frontend (checked 19 Dec 2026).
 
 **Encryption.** HTTPS in transit, plus AES-256-GCM for stored phone numbers.
 

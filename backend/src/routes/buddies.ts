@@ -4,7 +4,7 @@ import { principalOf, requireKind, signToken } from '../lib/auth.js';
 import { hashPhone } from '../lib/crypto.js';
 import { badRequest, forbidden } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
-import { body } from '../lib/validate.js';
+import { body, patchOf } from '../lib/validate.js';
 import { addRider, dissolveRider, ownedRider, registerBuddy, resolveWardAndUnit, setPvcStatus, updateChecklistItem, assistFields } from '../services/buddy.js';
 import { activeElection } from '../services/elections.js';
 import { getUnitRisk, recommendedArrival } from '../services/risk.js';
@@ -34,7 +34,7 @@ buddyRouter.post('/', requireKind('phone'), async (req, res) => {
       literacyLevel: z.enum(['standard', 'simplified']).default('standard'),
       availability: availability.default('anytime'),
       pvcConfirmed: z.boolean().default(false),
-      consent: z.literal(true, { errorMap: () => ({ message: 'You must accept the data processing notice' }) }),
+      consent: z.literal(true, { message: 'You must accept the data processing notice' }),
     }),
   );
   // the phone in the body must be the one the OTP was verified for
@@ -150,7 +150,7 @@ buddyRouter.post('/me/riders', async (req, res) => {
 buddyRouter.patch('/me/riders/:riderId', async (req, res) => {
   const { id } = principalOf(req, 'buddy');
   const riderId = String(req.params.riderId);
-  const i = body(req, riderInput.partial());
+  const i = body(req, patchOf(riderInput));
   const rider = await ownedRider(id, riderId);
   if (i.pvcStatus) await setPvcStatus(id, riderId, i.pvcStatus);
   const data: Record<string, unknown> = {};
