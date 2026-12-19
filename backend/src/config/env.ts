@@ -72,6 +72,10 @@ const schema = z.object({
   API_RATE_LIMIT_PER_MIN: z.coerce.number().default(300),
   /** outbound nudges per second across all workers (keep under the WhatsApp number's throughput tier) */
   NUDGE_RATE_PER_SEC: z.coerce.number().int().positive().default(70),
+  // Idle BullMQ workers poll Redis. Longer waits cut idle traffic (matters on metered Redis such as Upstash);
+  // new jobs are still picked up at once.
+  WORKER_DRAIN_DELAY_S: z.coerce.number().int().positive().default(300),
+  WORKER_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(300_000),
   NUDGE_CONCURRENCY: z.coerce.number().int().positive().default(25),
 
   // --- AI ---

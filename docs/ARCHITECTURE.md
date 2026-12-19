@@ -143,6 +143,12 @@ flowchart LR
   - Frontend: Netlify, with a Render static site as backup.
   - Messaging: Twilio WhatsApp sandbox and Africa's Talking sandbox.
   - See `docs/deploy-render.md`.
+- **Redis budget.** Upstash's free plan allows 500,000 commands a month. In December 2026 the always-on Azure worker used that up: idle BullMQ workers poll Redis, and BullMQ wakes every 10 seconds while a repeat schedule is waiting, about 650 commands a minute in our measurement. The API then crashed on start because Redis refused every command. Fixes:
+  - the periodic jobs (escalation check, briefings, report cards, retention) now run on an in-process timer (`backend/src/lib/schedule.ts`) instead of BullMQ schedulers;
+  - idle workers wait up to 5 minutes per poll (`WORKER_DRAIN_DELAY_S`); new jobs are still picked up at once;
+  - Redis errors are logged rather than crashing the process, and rate limits let requests through if Redis is down.
+
+  Measured idle traffic dropped from about 650 commands a minute to almost none.
 - **Offline behaviour.**
   - The web app is a PWA: it loads offline, and the reporter tracker queues taps for `/tracker/sync`.
   - USSD and SMS work with no data connection.

@@ -46,6 +46,11 @@ export async function deliverNudge(job: DeliverJob, now = new Date()): Promise<N
     return result;
   } catch (e) {
     if (job.dedupKey) await redis.del(`dedup:${job.dedupKey}`);
+    // The Buddy deleted their data while this message was being prepared: nothing to record, don't retry.
+    if ((e as { code?: string }).code === 'P2003' && !(await prisma.buddy.findUnique({ where: { id: job.buddyId }, select: { id: true } }))) {
+      logger.info({ buddyId: job.buddyId }, 'nudge dropped: buddy erased');
+      return null;
+    }
     throw e;
   }
 }

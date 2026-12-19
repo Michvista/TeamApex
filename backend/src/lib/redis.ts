@@ -1,5 +1,17 @@
 import { Redis, type RedisOptions } from 'ioredis';
 import { env } from '../config/env.js';
+import { logger } from './logger.js';
+
+/** Log Redis errors (at most once a minute per connection) instead of crashing on an unhandled 'error' event. */
+function watch(r: Redis, name: string): Redis {
+  let last = 0;
+  r.on('error', (err) => {
+    if (Date.now() - last < 60_000) return;
+    last = Date.now();
+    logger.error({ redis: name, err: err.message }, 'redis error');
+  });
+  return r;
+}
 
 /** TLS settings for rediss:// URLs on managed providers that use their own CA. */
 function tlsOptions(): Pick<RedisOptions, 'tls'> {
@@ -10,11 +22,11 @@ function tlsOptions(): Pick<RedisOptions, 'tls'> {
 }
 
 /** Shared connection for cache / OTP / dedup. BullMQ creates its own. */
-export const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: false, keyPrefix: env.REDIS_PREFIX, ...tlsOptions() });
+export const redis = watch(new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: false, keyPrefix: env.REDIS_PREFIX, ...tlsOptions() }), 'shared');
 
 /** BullMQ key prefix (BullMQ refuses ioredis keyPrefix, so it gets its own). */
 export const bullPrefix = env.REDIS_PREFIX ? `${env.REDIS_PREFIX}bull` : 'bull';
 
 export function bullConnection() {
-  return new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, ...tlsOptions() });
+  return watch(new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, ...tlsOptions() }), 'bullmq');
 }

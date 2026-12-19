@@ -1,12 +1,13 @@
 /**
- * Background worker: processes all BullMQ queues and registers the
- * repeatable schedules. Run alongside the API (`npm run start:worker`).
+ * Background worker: processes all BullMQ queues and runs the periodic
+ * schedules (in process, see lib/schedule.ts). Run alongside the API (`npm run start:worker`).
  */
 import { Worker, type Job } from 'bullmq';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { bullConnection, bullPrefix, redis } from './lib/redis.js';
+import { startSchedules, type Schedule } from './lib/schedule.js';
 import { captureException, flushSentry, initSentry } from './lib/sentry.js';
 import { closeQueues, queue, type DeliverJob, type QueueName } from './queues/index.js';
 import { processInbound } from './routes/webhooks.js';
@@ -67,16 +68,27 @@ export const processors: Record<QueueName, Processor> = {
   inbound: async (job) => processInbound(job.data),
 };
 
-async function registerSchedules() {
-  const tz = 'Africa/Lagos';
-  await queue('risk').upsertJobScheduler('nightly-risk', { pattern: '0 2 * * *', tz }, { name: 'score-all', data: { scheduled: true } });
-  await queue('risk').upsertJobScheduler('briefings-tick', { pattern: '5 * * * *', tz }, { name: 'briefings-tick' });
-  await queue('escalation').upsertJobScheduler('escalation-check', { every: 60_000 }, { name: 'check' });
-  await queue('escalation').upsertJobScheduler('stalled-check', { every: 15 * 60_000 }, { name: 'stalled' });
-  await queue('buddy').upsertJobScheduler('checklist-reminders', { pattern: '0 9 * * *', tz }, { name: 'reminders' });
-  await queue('buddy').upsertJobScheduler('rematch', { pattern: '0 */6 * * *', tz }, { name: 'rematch' });
-  await queue('reports').upsertJobScheduler('report-tick', { every: 10 * 60_000 }, { name: 'compute-tick' });
-  await queue('reports').upsertJobScheduler('retention', { pattern: '30 3 * * *', tz }, { name: 'retention' });
+/** Run a processor directly, outside BullMQ, for the periodic jobs. */
+const direct = (q: QueueName, name: string, data: Record<string, unknown> = {}) => () => processors[q]({ name, data } as Job);
+
+const SCHEDULES: Schedule[] = [
+  { id: 'nightly-risk', cron: '0 2 * * *', run: direct('risk', 'score-all', { scheduled: true }) },
+  { id: 'briefings-tick', cron: '5 * * * *', run: direct('risk', 'briefings-tick') },
+  { id: 'escalation-check', everyMs: 60_000, run: direct('escalation', 'check') },
+  { id: 'stalled-check', everyMs: 15 * 60_000, run: direct('escalation', 'stalled') },
+  { id: 'checklist-reminders', cron: '0 9 * * *', run: direct('buddy', 'reminders') },
+  { id: 'rematch', cron: '0 */6 * * *', run: direct('buddy', 'rematch') },
+  { id: 'report-tick', everyMs: 10 * 60_000, run: direct('reports', 'compute-tick') },
+  { id: 'retention', cron: '30 3 * * *', run: direct('reports', 'retention') },
+];
+
+/** Remove the BullMQ job schedulers that older versions registered, so they stop firing. */
+async function removeOldBullSchedulers() {
+  const old: [QueueName, string][] = [
+    ['risk', 'nightly-risk'], ['risk', 'briefings-tick'], ['escalation', 'escalation-check'], ['escalation', 'stalled-check'],
+    ['buddy', 'checklist-reminders'], ['buddy', 'rematch'], ['reports', 'report-tick'], ['reports', 'retention'],
+  ];
+  for (const [q, id] of old) await queue(q).removeJobScheduler(id).catch(() => undefined);
 }
 
 const workers = (Object.keys(processors) as QueueName[]).map(
@@ -84,6 +96,8 @@ const workers = (Object.keys(processors) as QueueName[]).map(
     new Worker(name, processors[name], {
       connection: bullConnection(),
       prefix: bullPrefix,
+      drainDelay: env.WORKER_DRAIN_DELAY_S,
+      stalledInterval: env.WORKER_STALLED_INTERVAL_MS,
       concurrency: name === 'nudges' ? env.NUDGE_CONCURRENCY : name === 'inbound' ? 5 : 2,
       // WhatsApp Cloud API: 80 msg/s per number by default, up to 1,000 once Meta raises the tier.
       // The limit is shared by every worker process (BullMQ keeps it in Redis).
@@ -97,11 +111,16 @@ for (const w of workers) {
   });
 }
 
-if (env.RUN_SCHEDULERS) await registerSchedules();
+let stopSchedules = () => {};
+if (env.RUN_SCHEDULERS) {
+  stopSchedules = startSchedules(SCHEDULES);
+  removeOldBullSchedulers().catch((err: Error) => logger.warn({ err: err.message }, 'could not remove old schedulers'));
+}
 logger.info({ queues: workers.map((w) => w.name) }, 'Waka Go worker started');
 
 /** Stop processing (used by the API when EMBEDDED_WORKER=true). */
 export async function stopWorkers() {
+  stopSchedules();
   await Promise.all(workers.map((w) => w.close()));
 }
 
