@@ -16,6 +16,9 @@ fi
 # One instance, far from the shared database: answer public pages from memory and keep rate-limit
 # counters in the process (see src/lib/microCache.ts). Either can be overridden by an app setting.
 export PUBLIC_CACHE="${PUBLIC_CACHE:-true}" RATE_LIMIT_STORE="${RATE_LIMIT_STORE:-memory}"
+# Judging window: the demo election counts as "today" on these dates (staging, "(demo)" elections only;
+# see src/services/elections.ts). An app setting overrides either date.
+export DEMO_WINDOW_START="${DEMO_WINDOW_START:-2026-12-14}" DEMO_WINDOW_END="${DEMO_WINDOW_END:-2027-02-28}"
 if [ "${DB_SETUP:-false}" = "true" ]; then
   export CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1
   echo "Applying database migrations..."
