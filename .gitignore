@@ -7,3 +7,6 @@ dist/
 coverage/
 .next/
 dump.rdb
+
+# Azure package build output (published on the azure-package branch)
+wakago-azure.zip
