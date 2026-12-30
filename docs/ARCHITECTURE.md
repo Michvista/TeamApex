@@ -149,6 +149,7 @@ flowchart LR
   - Redis errors are logged rather than crashing the process, and rate limits let requests through if Redis is down.
 
   Measured idle traffic dropped from about 650 commands a minute to almost none.
+- **Database budget.** Neon's free plan gives 100 compute-hours a month, and the database only sleeps after 5 minutes with no queries. In December 2026 the always-on Azure app used up the month's allowance, because its health check (`/health`, called by Azure every minute) and the escalation check (every minute) queried the database around the clock. Now, after `IDLE_AFTER_MIN` minutes (default 30) with no real API or webhook traffic, `/health` answers without touching the database or Redis (`/health?deep=1` still checks), and the frequent checks (escalation, stalled units, report cards, briefings) pause until the next real request (`backend/src/lib/activity.ts`). In a local test an idle server made no database queries at all. Daily jobs still run. **For a real election, set `IDLE_AFTER_MIN=0`** so escalation checks run whether or not anyone is using the app.
 - **Offline behaviour.**
   - The web app is a PWA: it loads offline, and the reporter tracker queues taps for `/tracker/sync`.
   - USSD and SMS work with no data connection.

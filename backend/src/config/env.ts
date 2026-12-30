@@ -74,6 +74,9 @@ const schema = z.object({
   NUDGE_RATE_PER_SEC: z.coerce.number().int().positive().default(70),
   // Idle BullMQ workers poll Redis. Longer waits cut idle traffic (matters on metered Redis such as Upstash);
   // new jobs are still picked up at once.
+  // Minutes without real traffic before /health and frequent background checks stop querying the
+  // database, so a free Neon database can sleep (see lib/activity.ts). 0 = never idle.
+  IDLE_AFTER_MIN: z.coerce.number().int().min(0).default(30),
   WORKER_DRAIN_DELAY_S: z.coerce.number().int().positive().default(300),
   WORKER_STALLED_INTERVAL_MS: z.coerce.number().int().positive().default(300_000),
   NUDGE_CONCURRENCY: z.coerce.number().int().positive().default(25),

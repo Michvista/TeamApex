@@ -1,3 +1,5 @@
+import { countsAsActivity, isIdle, markActivity } from './lib/activity.js';
+import { isCacheRefresh } from './lib/microCache.js';
 import { existsSync } from 'node:fs';
 import compression from 'compression';
 import cors from 'cors';
@@ -47,10 +49,16 @@ export function createApp() {
   app.use(express.urlencoded({ extended: false })); // Africa's Talking posts form-encoded
   if (env.NODE_ENV !== 'test') app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' } }));
   app.use(attachPrincipal);
+  app.use((req, _res, next) => {
+    if (countsAsActivity(req) && !isCacheRefresh(req)) markActivity();
+    next();
+  });
   // global per-IP ceiling across all instances; webhooks are excluded (providers burst, and are authenticated)
   app.use('/v1', limiter('api', 60_000, env.API_RATE_LIMIT_PER_MIN));
 
-  app.get('/health', async (_req, res) => {
+  app.get('/health', async (req, res) => {
+    // While idle, answer without touching the database or Redis so they can sleep (?deep=1 checks anyway).
+    if (isIdle() && req.query.deep === undefined) return void res.json({ ok: true, idle: true });
     const [db, cache] = await Promise.allSettled([prisma.$queryRaw`SELECT 1`, redis.ping()]);
     const ok = db.status === 'fulfilled' && cache.status === 'fulfilled';
     res.status(ok ? 200 : 503).json({ ok, db: db.status === 'fulfilled', redis: cache.status === 'fulfilled' });

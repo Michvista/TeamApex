@@ -73,12 +73,12 @@ const direct = (q: QueueName, name: string, data: Record<string, unknown> = {}) 
 
 const SCHEDULES: Schedule[] = [
   { id: 'nightly-risk', cron: '0 2 * * *', run: direct('risk', 'score-all', { scheduled: true }) },
-  { id: 'briefings-tick', cron: '5 * * * *', run: direct('risk', 'briefings-tick') },
-  { id: 'escalation-check', everyMs: 60_000, run: direct('escalation', 'check') },
-  { id: 'stalled-check', everyMs: 15 * 60_000, run: direct('escalation', 'stalled') },
+  { id: 'briefings-tick', cron: '5 * * * *', run: direct('risk', 'briefings-tick'), whenActive: true },
+  { id: 'escalation-check', everyMs: 60_000, run: direct('escalation', 'check'), whenActive: true },
+  { id: 'stalled-check', everyMs: 15 * 60_000, run: direct('escalation', 'stalled'), whenActive: true },
   { id: 'checklist-reminders', cron: '0 9 * * *', run: direct('buddy', 'reminders') },
   { id: 'rematch', cron: '0 */6 * * *', run: direct('buddy', 'rematch') },
-  { id: 'report-tick', everyMs: 10 * 60_000, run: direct('reports', 'compute-tick') },
+  { id: 'report-tick', everyMs: 10 * 60_000, run: direct('reports', 'compute-tick'), whenActive: true },
   { id: 'retention', cron: '30 3 * * *', run: direct('reports', 'retention') },
 ];
 
