@@ -31,7 +31,8 @@ export function createApp() {
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
       // the web app (when served from here) shows OpenStreetMap tiles and registers a service worker
-      contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], workerSrc: ["'self'", 'blob:'] } },
+      // connect-src: the offline service worker fetches map tiles itself, so it needs the tile host too
+      contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], workerSrc: ["'self'", 'blob:'], connectSrc: ["'self'", 'https://tile.openstreetmap.org'] } },
     }),
   );
   // gzip/brotli: the web app and JSON shrink to about a third, which matters most on 2G

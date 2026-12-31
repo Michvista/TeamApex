@@ -359,3 +359,6 @@ details:not(.card)[open] > summary::before { transform: rotate(45deg); }
 .listen-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .listen-item p { margin: 0; }
 .listen-item audio { width: 100%; height: 44px; }
+
+/* Calm the OpenStreetMap basemap so the ward colours stand out */
+.map .leaflet-tile-pane { filter: grayscale(0.75) contrast(0.9) brightness(1.06); }

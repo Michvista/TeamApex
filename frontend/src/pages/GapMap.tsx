@@ -96,8 +96,9 @@ export default function GapMap() {
         <NigeriaLocator />
         {geo.loading && !geo.data ? <Loading what="Loading map" /> : geo.error && !geo.data ? <ErrorBox error={geo.error} retry={() => geo.reload()} /> : (
           <MapContainer bounds={bounds} maxBoundsViscosity={1} scrollWheelZoom={false} className="map">
-            <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Wards: GRID3 (CC BY-SA)'
-              url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" subdomains="abcd" />
+            {/* OpenStreetMap standard tiles: no API key (CARTO's now need one). Toned down in CSS (.map .leaflet-tile-pane). */}
+            <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Wards: GRID3 (CC BY-SA)'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
             <FitPilot bounds={bounds} />
             <PilotMask rings={rings} />
             <GeoJSON key={`${by}-${sel?.code}-${geo.data?.features.length}`} data={geo.data!} style={style} onEachFeature={onEach} />
